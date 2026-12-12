@@ -1,0 +1,71 @@
+# 3D Printing – Insights & Learnings
+
+Living log of what works (and what doesn't) for generating printable STL files with code.
+Append new learnings at the bottom under **Log**, newest last.
+
+## Toolchain (installed 2026-12-09, macOS arm64)
+
+| Tool | How it's installed | Use it for |
+|---|---|---|
+| **CadQuery 2.8** (Python, OpenCascade B-rep kernel) | `.venv/` (uv, Python 3.12) | Default choice. Precise solids, fillets/chamfers, sketches, STEP + STL export |
+| **OpenSCAD 2026.12.08** (dev snapshot) | `/Applications/OpenSCAD.app`, CLI symlink `~/.local/bin/openscad` | Quick CSG parts, Thingiverse-style parametric `.scad`, PNG previews |
+| **trimesh + manifold3d** | `.venv/` | Mesh validation (`tools/check_stl.py`), mesh booleans/repair |
+| Meshy MCP (AI text/image → mesh) | *not installed* – needs a Meshy account + API key | Organic shapes (figurines) that are impractical to code |
+
+Re-create the Python env: `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt`
+
+## Workflow
+
+1. Write a parametric script in `projects/<name>/` (real builds) or `examples/NN_name/` (demos) with all dimensions as constants at the top.
+2. Build: `.venv/bin/python <folder>/name.py` → writes `name.stl` next to the script.
+3. Validate: `.venv/bin/python tools/check_stl.py path.stl` → must say `PRINTABLE` (watertight, consistent winding, 1 body ideally).
+4. Preview: `tools/render_preview.sh path.stl` → PNG next to the STL; look at it before declaring done.
+5. Viewer: `tools/make_viewer.py <folder>` → interactive `viewer.html` + gallery `models.html`. Steps 2–5 in one go: `tools/build.sh <folder>`.
+6. Slice in Bambu Studio / PrusaSlicer / OrcaSlicer (none installed yet).
+
+## Learnings
+
+### Environment
+- No Homebrew on this Mac and no Rosetta → the old OpenSCAD 2021.01 release (Intel-only) won't run. Use the **dev snapshots** from `files.openscad.org/snapshots/` – they're universal (arm64) and include the fast **Manifold** backend.
+- Always pass `--backend Manifold` to OpenSCAD: renders in milliseconds vs. minutes with CGAL.
+- System python is 3.9 – too old for current CadQuery. Use the uv venv (3.12).
+
+### CadQuery
+- Export with `cq.exporters.export(shape, "x.stl", tolerance=0.05, angularTolerance=0.1)` – finer tolerance = smoother curves, more triangles.
+- `Workplane("XZ").extrude(-W)` extrudes toward **+Y** (XZ normal points -Y). Easy to get backwards.
+- Draw side profiles as 2D polylines in XZ, then extrude → the part prints lying flat on that profile's base with no supports.
+- `offset2D(-t)` on a closed wire is an easy way to make a truss/window with uniform wall thickness `t`.
+- Fillets can throw on sharp/complex edges – wrap in `try/except` so the build still produces an STL.
+- Rounded-rect helper: `cq.Sketch().rect(w,h).vertices().fillet(r)` + `Workplane().placeSketch(...)`. Two sketches `.moved(Location)` to different z + `.loft()` gives chamfered/V-shaped rings (grooves, beads) cleanly.
+- **Fit check in code, not by eye:** place the mating part in its assembled position and measure `a.intersect(b).val().Volume()`. Seated must be 0; a snap must give >0 a bit before seating (proves the bead has to push past the wall).
+- Model each part in its **print orientation** (e.g. lid upside-down) and rotate only for the assembly check/preview.
+
+### 3D viewer
+- Embed STLs as base64 in the HTML: `fetch()` of a local `.stl` fails on `file://`, embedding makes it work by double-click. Three.js 0.160 from jsDelivr via importmap (needs internet).
+- Three.js defaults to Y-up; set `camera.up.set(0,0,1)` **before** creating OrbitControls so Z-up printer models orbit naturally.
+- A `<canvas>` with `position:fixed; inset:0` does **not** stretch; with `renderer.setSize(w,h,false)` it shows at its 2× pixel size and you only see the top-left quarter. Give it `width:100%; height:100%`.
+- Lay multiple parts side by side on the bed (z = 0) and hide `*assembly*` STLs by default – they overlap the real parts.
+- Claude's browser pane can't open `file://` here, and servers it launches can't read `~/Desktop` (macOS privacy). To check a viewer, copy it to the scratchpad and serve from there. `tools/serve.py` works from your own terminal.
+
+### Printability rules of thumb (FDM, 0.4 mm nozzle)
+- Walls ≥ 1.2 mm (3 perimeters); 2–5 mm for structural parts.
+- Overhangs ≤ 45° from vertical print without supports; design profiles so they lie flat.
+- Clearance for parts that fit together: 0.2–0.3 mm per side; for "a phone goes in here": +1–2 mm.
+- Model must sit at z = 0 and be a single watertight body.
+- Snap fits (PLA): interference 0.2–0.4 mm; use 45° bead/groove flanks so they print without supports and release by hand. Put beads on short segments (not a full ring) so the wall can flex; thinner lip wall = easier snap.
+- Don't fill big solids: hollow/truss shapes cut material massively (phone stand 177 → 108 cm³ of geometry; slicer infill reduces real filament further).
+
+## Log
+
+- **2026-12-09 – Example 01 phone stand** (`examples/01_phone_stand/`): CadQuery side-profile extrusion + triangular window + cable slot. 90×70×84 mm, watertight, single body. First version was a solid wedge – the preview render made that obvious, so always render before shipping.
+- **2026-12-09 – Example 02 snap box** (`examples/02_snap_box/`): base 64×44×32 mm + lid 64×44×8 mm. Lid lip (1.6 mm wall, 0.2 mm clearance) with 45° beads on the middle half of the long sides, snapping into a continuous groove 3 mm below the rim; 0.3 mm interference. Finger notch in the back rim. Intersection test: 0 mm³ seated, 4.3 mm³ 2 mm above seat → snap confirmed geometrically. Not yet test-printed – if too tight, lower `BEAD` to 0.4; if loose, raise to 0.6.
+- **2026-12-09 – 3D viewer for every model**: `tools/make_viewer.py` + `tools/build.sh`; gallery at `models.html`. Checked in the browser for both examples.
+- **2026-12-09 – Homelab rack** (`projects/homelab_rack/`, moved there from `examples/` on 2026-12-12): 5 stackable trays (230×198 footprint for a 250 bed) for Wyse 5070, Mac mini M6 + upright DGS-105GL, 2× M900 Tiny, FRITZ!Box on top; plus a power-brick caddy. Sizes + sources in `DEVICES.md`, cabling/power plan in `DESIGN.md`.
+  - **Short stiff patch cables drive the layout**: with both ports facing back, an 18 cm cable U-turns, so ports can be at most ~75 mm apart. Rear-align every device (rear stops, not front stops) so all ports share one plane. Stand the switch upright so its ports spread vertically and reach the tiers above and below. Use the router's LAN ports as a second hub.
+  - **Racking**: tall stacks on thin posts wobble sideways. 45° diamond-lattice side walls stiffen them, print without supports and still let air through. A shallow single diagonal would overhang too much to print.
+  - **Socket gotcha**: chamfering the *cutting tool's* bottom edge makes the hole's mouth **narrower**, which gave a peg collision. For a lead-in, cut an extra cone (`cq.Solid.makeCone(r+0.8, r, 0.8)`) at the mouth.
+  - Not yet printed. Verify the switch and power-brick sizes first: D-Link publishes two different DGS-105GL sizes.
+- **2026-12-12 – Rack: devices in pockets.** Rear stops plus side rails alone let a device slide out the front. Each device now has a four-sided pocket: rear stops, side rails and front corner stops, with 1 mm play per side.
+  - **Slide test in code:** nudge every device dummy ±2 mm in x and y. It must intersect the tray each time, and sit at 0 mm³ when centred.
+  - A stop block standing on its own inside a floor window becomes a **separate floating body**. Put a floor cross-bar under it.
+  - The Mac mini's body sits a few mm up on its round foot, so its rails need to be taller (12 mm).

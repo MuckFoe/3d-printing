@@ -74,7 +74,7 @@ R = {n: (20, pin_y(i)) for i, n in enumerate(RIGHT) if n != "GND"}
 R["GND"] = (20, pin_y(1))
 
 # ---- display plug (front, bottom) ----
-board(-75, -62, 80, 12, "#2a6fb0", "round display  (7-pin plug)")
+board(-75, -62, 80, 12, "#2a6fb0", "round display  (wires soldered to cut pins)")
 DPINS = ["RST", "CS", "DC", "SDA", "SCL", "GND", "VCC"]
 D = {}
 for k, n in enumerate(DPINS):

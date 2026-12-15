@@ -19,6 +19,7 @@ COL = {
     "esp_pcb": "#2b2b2b", "esp_module": "#b9bcc2", "esp_usb": "#b9bcc2", "esp_pins-1": "#d0a640", "esp_pins1": "#d0a640",
     "disp_glass": "#15171c", "disp_pcb": "#2a6fb0", "disp_plug": "#333333",
     "sens_a": "#8a2c8f", "sens_b": "#2f7fc4",
+    "disp_hdr": "#222222", "disp_wires": "#d0a640", "sens_a_hdr": "#222222", "sens_b_hdr": "#222222",
 }
 
 

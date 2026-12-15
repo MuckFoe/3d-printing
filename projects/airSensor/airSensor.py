@@ -4,8 +4,9 @@ Front: just the round screen in a tapered 'lens'. Every vent is in the back.
 Flat underside so it sits on a shelf.
 
 Everything except the display lives on a slide-out CHASSIS (back cap + divider
-+ baffle + ESP32 cradle + sensor fins). You wire it all on the bench, plug the
-display's 7-pin plug on, slide the chassis into the tube, two M2 screws, done.
++ baffle + ESP32 cradle + sensor fins). You wire it all on the bench (screen
+wires soldered to its cut header pins), clamp the screen in the shell, slide
+the chassis into the tube, two M2 screws, done.
 
     side section (front left)              back cap (from behind)
    ┌────────────────────────────────┐     .-'''''''''''-.
@@ -55,12 +56,27 @@ CLR = 0.4                         # chassis <-> tube clearance (radial)
 # ---------- chassis ----------
 ZDIV = -5.0                       # divider top
 DIV_T = 2.0
-DIV_Y0 = 12.0                     # divider front end (gap behind the display for its plug)
+DIV_Y0 = 12.0                     # divider front end (room behind the display for its wires)
 ESP_ZB = 10.0                     # ESP32 PCB bottom
 ESP_Y1 = LEN                      # PCB USB end touches the cap
 ESP_Y0 = ESP_Y1 - ESP[1]
-FIN_X = 14.6                      # sensor fin inner face (boards stick on it, chips face the baffle)
+FIN_X = 11.6                      # sensor fin inner face (boards stick on it, chips face the baffle)
 FIN_T = 1.6
+FOAM = 1.05                       # foam tape between board and fin
+
+# ---------- pin headers (typical sizes - measure and correct) ----------
+HDR_STRIP = 2.5                   # black plastic strip behind the board
+HDR_BACK = 4.0                    # behind the strip: pins cut to ~2 mm stubs + solder + wire bend
+HDR_EDGE = 0.6                    # board edge -> plastic strip
+# sensors stand along the tube; pin row is vertical at the FRONT end of each board
+SENS = {
+    "sens_a": dict(side=-1, L=SA[0], H=SA[1], y1=LEN - 6, zc=-17.0, pins=4),   # AHT20+BMP280, left
+    "sens_b": dict(side=1, L=SB[0], H=SB[1], y1=LEN - 4, zc=-18.0, pins=8),    # ENS160+AHT21, right
+}
+# screen: right-angle header on the tab, pins cut after the bend, wires soldered on (no plug)
+DISP_TAB = 8.0                    # tab sticks out past the round PCB (points UP in the tube)
+DISP_ROW_R = 23.5                 # pin row distance from the screen centre
+DISP_ROW_W = 18.0                 # 7 pins x 2.54 + strip ends
 BOSS = (25.0, 15.6)               # chassis screw boss centre (x = +-25)
 
 # ---------- M2 heat-set inserts + screws (user's kit) ----------
@@ -172,16 +188,21 @@ def make_chassis():
 
     # --- divider, baffle ---
     div = chassis_outline(DIV_Y0, LEN, ZDIV - DIV_T).intersect(box(-40, 40, DIV_Y0, LEN, ZDIV - DIV_T, ZDIV))
-    for sx in (-1, 1):   # wire notches next to the sensor fins (also a small chimney)
-        div = div.cut(box(min(sx * 18, sx * 26), max(sx * 18, sx * 26), LEN - 32, LEN - 20, ZDIV - 5, ZDIV + 1))
+    for sv in SENS.values():   # wire notch right above each pin row (also a small chimney)
+        sx, ry = sv["side"], sv["y1"] - sv["L"] + HDR_EDGE + 1.27
+        div = div.cut(box(min(sx * 17, sx * 25), max(sx * 17, sx * 25), ry - 5, ry + 5, ZDIV - 5, ZDIV + 1))
     c = c.union(div)
     c = c.union(box(-1, 1, DIV_Y0, LEN, ZFLAT + FT + CLR, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60)))
 
     # --- sensor fins (boards stick on the inner face with foam tape) ---
-    for sx in (-1, 1):
+    # fins start just behind the pin row, so the header strip and wires pass the fin's front edge
+    for sv in SENS.values():
+        sx = sv["side"]
         x0, x1 = (FIN_X, FIN_X + FIN_T) if sx > 0 else (-FIN_X - FIN_T, -FIN_X)
-        fin = box(x0, x1, LEN - 42, LEN, -27.5, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60))
-        fin = fin.cut(box(x0 - 1, x1 + 1, LEN - 36, LEN - 8, -22, -11))          # window: wires + air
+        fy0 = sv["y1"] - sv["L"] + HDR_EDGE + 2.54 + 0.8
+        fin = box(x0, x1, fy0, LEN, -27.5, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60))
+        if LEN - 8 - (fy0 + 4) > 6:
+            fin = fin.cut(box(x0 - 1, x1 + 1, fy0 + 4, LEN - 8, -22, -12))          # window: air
         c = c.union(fin)
 
     # --- ESP32 cradle ---
@@ -257,10 +278,19 @@ def dummies():
     d["disp_glass"] = cyl_y(DISP_GLASS_D, 0, 0, g0, g0 + DISP_T - 1.6)
     d["disp_pcb"] = cyl_y(DISP_PCB_D, 0, 0, g0 + DISP_T - 1.6, g0 + DISP_T).union(
         box(-9, 9, g0 + DISP_T - 1.6, g0 + DISP_T, 15, DISP_PCB_D / 2 + 8))
-    d["disp_plug"] = box(-9, 9, g0 + DISP_T, g0 + DISP_T + 2.5 + 14, 23.5, 26.3)     # pins bent back + 7-pin Dupont
-    yc = LEN - 4 - SB[0] / 2
-    d["sens_b"] = box(FIN_X - 1.05 - 1.6, FIN_X - 1.05, yc - SB[0] / 2, yc + SB[0] / 2, -18.0 - SB[1] / 2, -18.0 + SB[1] / 2)
-    d["sens_a"] = box(-FIN_X + 1.05, -FIN_X + 1.05 + 1.6, LEN - 6 - SA[0], LEN - 6, -17 - SA[1] / 2, -17 + SA[1] / 2)
+    yb = g0 + DISP_T
+    d["disp_hdr"] = box(-DISP_ROW_W / 2, DISP_ROW_W / 2, yb, yb + HDR_STRIP, DISP_ROW_R - 1.3, DISP_ROW_R + 1.3)
+    d["disp_wires"] = box(-DISP_ROW_W / 2, DISP_ROW_W / 2, yb + HDR_STRIP, yb + HDR_STRIP + HDR_BACK,
+                          DISP_ROW_R - 2, DISP_ROW_R + 2)
+    for name, sv in SENS.items():
+        sx, y0, y1 = sv["side"], sv["y1"] - sv["L"], sv["y1"]
+        xb = FIN_X - FOAM                                   # board back face (|x|)
+        def bx(a, b):
+            return (a, b) if sx > 0 else (-b, -a)
+        d[name] = box(*bx(xb - 1.6, xb), y0, y1, sv["zc"] - sv["H"] / 2, sv["zc"] + sv["H"] / 2)
+        row = sv["pins"] * 2.54
+        d[name + "_hdr"] = box(*bx(xb, xb + HDR_STRIP + HDR_BACK), y0 + HDR_EDGE, y0 + HDR_EDGE + 2.54,
+                               sv["zc"] - row / 2, sv["zc"] + row / 2)
     return d
 
 

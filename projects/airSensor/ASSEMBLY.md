@@ -7,7 +7,7 @@ A Ø70 × 69 × 67 mm tube. The front is only the round screen, every vent is in
 
 ![exploded](guide/1_exploded.png)
 
-*Left to right: chassis with the ESP32 and both sensors (blue), shell (white), display clamp (orange), display.*
+*Left to right: chassis with the ESP32 and both sensors (blue), shell (white), display clamp (orange), display. The screen is soldered to the chassis wiring.*
 
 "Left" and "right" in this guide always mean **as seen when you look at the screen**.
 
@@ -25,7 +25,6 @@ A Ø70 × 69 × 67 mm tube. The front is only the round screen, every vent is in
 | – | double-sided foam tape, ~1 mm | holds the two sensor boards |
 | – | thin silicone wire, 26–28 AWG | red, black, green, yellow, white, blue, grey (about 1 m in total) |
 | – | heat-shrink, 1.5–2 mm | splices and pin joints |
-| 1 | 1×7 female Dupont housing + 7 crimp contacts | or cut 7 female jumper ends and glue them side by side |
 | 1 | *(optional)* 7 mm momentary panel push button, normally open | goes in the back cap (screen switch) |
 
 Tools: soldering iron (also used for the inserts), flush cutters, flat pliers, a small Phillips screwdriver.
@@ -49,8 +48,8 @@ The holes are Ø3.0 for your Ø3.22 inserts, with a small lead-in chamfer and 0.
 
 ## 3. Prepare the boards
 
-1. **Display:** the 7 header pins point sideways (right-angle header). With **flat pliers, bend all 7 pins straight back** (away from the glass), bending at the plastic strip. They now point the same way as the back of the display. This is where the 7-pin plug goes on.
-2. **AHT20+BMP280 and ENS160+AHT21:** **cut the header pins short, leaving about 2 mm stubs on the back.** Inside the tube there is no room for 8 mm pins. You solder the wires to the stubs.
+1. **Display:** the 7 header pins point sideways (right-angle header). **Don't bend them.** Snip each pin just after its bend, leaving a **~2 mm stub pointing back** (away from the glass). Leave the black plastic strip on. The display wires are soldered to these stubs. Pointing sideways, the pins wouldn't fit in the tube.
+2. **AHT20+BMP280 and ENS160+AHT21:** **cut the header pins short, leaving about 2 mm stubs on the back.** Leave the black plastic strip on, because the mounts are designed around it. You solder the wires to the stubs.
 3. **ESP32:** leave its pins as they are. Wires are soldered to the pins from below.
 
 ## 4. Wiring
@@ -80,10 +79,10 @@ Unused on the ENS160: VIN, ADD, CS, INT. Leave them free and **never connect any
 **Order that keeps it easy:**
 
 1. **Power harness first.** Strip about 8 mm on each wire. For 3V3, twist one short red wire (for the ESP32 pin) with the three red branch wires, solder, and cover with heat-shrink. Do the same for GND with one short black wire and two branches. This gives you two "octopus" leads.
-2. **Display plug:** crimp or solder the 7 display wires (both power branches plus 5 signal wires) into the 7-pin female housing **in the display's pin order**: RST, CS, DC, SDA, SCL, GND, VCC (check against the labels on your display's tab). Mark pin 1 (RST) with a dot of marker on the housing.
+2. **Display:** solder the 7 display wires (both power branches plus 5 signal wires) to the display's stubs, **in the display's pin order**: RST, CS, DC, SDA, SCL, GND, VCC (check against the labels on the tab). Put heat-shrink over each joint and bend the wires flat, pointing back.
 3. **Sensors:** solder their wires to the 2 mm stubs. Slide heat-shrink over each joint.
 4. **ESP32 last:** slide a short piece of heat-shrink over each wire, solder it to the pin from below, and shrink it. Bend the wires flat sideways, toward the side their board is on.
-5. **Bench test before mounting anything.** Plug the display onto its bent pins, plug in USB-C, and check in the ESPHome log that the display and **both** sensors respond (I²C scan: 0x38 + 0x77 on bus A, 0x53 + 0x38 on bus B).
+5. **Bench test before mounting anything.** Plug in USB-C and check in the ESPHome log that the display and **both** sensors respond (I²C scan: 0x38 + 0x77 on bus A, 0x53 + 0x38 on bus B).
 
 ## 5. Mount everything on the chassis
 
@@ -93,7 +92,8 @@ Unused on the ENS160: VIN, ADD, CS, INT. Leave them free and **never connect any
 2. **Sensors** (below the divider): stick foam tape on the inside of each fin, the side facing the centre wall.
    - **AHT20+BMP280 on the left fin** (3V3-row side), as far back as it goes.
    - **ENS160+AHT21 on the right fin** (VIN-row side).
-   - **Chips face the centre wall.** The cut pin stubs and wires go through the window in the fin.
+   - **Chips face the centre wall.** The **pin row goes at the front end** (toward the screen). It sits just in front of the fin's front edge, so the plastic strip, stubs and wires pass beside the fin instead of pushing the board off it. The window further back in the longer right fin is only for air.
+   - Check with your eyes that the board lies flat on the tape and the strip clears the fin edge.
    - Route the wires up through the notch in the divider next to that fin, to the ESP32 pins.
 
 ![chassis bottom](guide/3_chassis_bottom.png)
@@ -107,7 +107,7 @@ The centre wall keeps the warm ENS160 (it has a built-in heater) away from the A
 
 ## 7. Close it
 
-1. Hold the chassis just behind the shell, cap toward you. Reach into the tube and **push the 7-pin plug onto the display's bent pins**, checking the pin-1 mark against RST.
+1. Hold the chassis just behind the shell, cap toward you. The display is already wired to it, so let the display wires run into the tube without kinking.
 2. Slide the chassis in. **The divider rides on the two rails in the shell**, and the extra display wire folds into the space above the ESP32.
 3. Fix the cap with two M2 screws into the shell inserts. Their heads sit flush in the recesses. You're done.
 
@@ -126,6 +126,6 @@ The centre wall keeps the warm ENS160 (it has a built-in heater) away from the A
 
 - Give it about **30 minutes after closing** before you trust the temperature. The ESP32 warms the upper half a little, and the lower sensor pocket takes a while to settle.
 - If the temperature still reads 1–2 °C high, raise the tube on three small rubber feet or move it away from the wall, so the back vents get more air.
-- Removing the chassis: undo the 2 cap screws (the inserts make this repeatable as often as you like) and pull it straight out. The 12 cm display wires let it come all the way out, then pull the display plug off.
+- Removing the chassis: undo the 2 cap screws (the inserts make this repeatable as often as you like) and pull it straight out. The 12 cm display wires let it come all the way out. The screen stays wired, so lift it out of the shell together with the chassis (undo the clamp first).
 
 Parts generated by [airSensor.py](airSensor.py). Open [viewer.html](viewer.html) for the interactive 3D model.

@@ -1,0 +1,293 @@
+r"""Air sensor tube enclosure (CadQuery) - concept E made printable.
+
+Front: just the round screen in a tapered 'lens'. Every vent is in the back.
+Flat underside so it sits on a shelf.
+
+Everything except the display lives on a slide-out CHASSIS (back cap + divider
++ baffle + ESP32 cradle + sensor fins). You wire it all on the bench, plug the
+display's 7-pin plug on, slide the chassis into the tube, two screws, done.
+
+    side section (front left)              back cap (from behind)
+   ┌────────────────────────────────┐     .-'''''''''''-.
+   │╲ disp  plug═══▶  ESP32 ════USB─┤    / ═════════════ \   ESP exhaust
+   │ ▌ ┃            ▲cradle        ─┤   |  ═══  [USB]  ═══ |
+   │╱  ┃  ═══════ divider ══════════┤   | o            ═══ |  o = button (optional)
+   │     AHT20 | ENS160 (fins)     ─┤   |  ════   ┃  ════  |  sensor vents,
+   └────────────────────────────────┘    \ ════   ┃  ════ /   split by the baffle
+        flat underside                    '-----------'
+
+Coordinates in use: tube axis = Y (front face at y = 0), centre of the circle at
+x = z = 0, +x = right when you look at the screen, z up.
+
+Parts (no supports):
+  airSensor_shell    lens face on the bed
+  airSensor_chassis  back cap outside face on the bed, everything grows up from it
+  airSensor_clamp    flat bar, holds the display (2x M2x6 self-tapping)
+Screws: 2x M3x10 self-tapping (chassis -> shell), 2x M2x6 (clamp).
+Run:  .venv/bin/python projects/airSensor/airSensor.py
+"""
+import math
+from pathlib import Path
+
+import cadquery as cq
+
+OUT = Path(__file__).parent
+
+# ---------- electronics (mm) - estimates, see ENCLOSURE.md section 7 ----------
+ESP = (28.3, 51.5, 1.6)           # PCB W x L x T
+USB_SOCK = (9.0, 7.5, 3.3)        # W x L x H, sticks out 1 mm past the PCB end
+DISP_PCB_D, DISP_GLASS_D, DISP_T = 39.0, 36.0, 4.5
+DISP_WINDOW_D = 33.8
+SA = (15.0, 15.0)                 # AHT20 + BMP280 board L x H (stands along the tube)
+SB = (25.0, 21.0)                 # ENS160 + AHT21 board
+
+# ---------- tube ----------
+RO, RI = 35.0, 33.0               # outer / inner radius
+LEN = 66.0                        # front face -> back opening
+FT = 2.0                          # front wall
+FR, TAPER = 27.0, 8.0             # flat front face radius, 45 deg taper length
+ZFLAT = -32.0                     # flat underside (outer)
+CAP = 3.0                         # back cap thickness
+CLR = 0.4                         # chassis <-> tube clearance (radial)
+
+# ---------- chassis ----------
+ZDIV = -5.0                       # divider top
+DIV_T = 2.0
+DIV_Y0 = 12.0                     # divider front end (gap behind the display for its plug)
+ESP_ZB = 10.0                     # ESP32 PCB bottom
+ESP_Y1 = LEN                      # PCB USB end touches the cap
+ESP_Y0 = ESP_Y1 - ESP[1]
+FIN_X = 14.6                      # sensor fin inner face (boards stick on it, chips face the baffle)
+FIN_T = 1.6
+BOSS = (25.0, 15.6)               # M3 screw boss centre (x = +-25)
+BUTTON = True                     # 7 mm hole for a panel push button in the cap
+BUTTON_XZ = (21.0, 3.0)         # x > 0: right side seen from the front (left seen from the back), next to the VIN pin row
+
+USB_ZC = ESP_ZB + ESP[2] + USB_SOCK[2] / 2
+
+
+def box(x0, x1, y0, y1, z0, z1):
+    return cq.Workplane("XY").box(x1 - x0, y1 - y0, z1 - z0, centered=False).translate((x0, y0, z0))
+
+
+def cyl_y(d, x, z, y0, y1):
+    return cq.Workplane("XZ").workplane(offset=-y0).center(x, z).circle(d / 2).extrude(-(y1 - y0))
+
+
+def cone_y(r0, r1, y0, y1):
+    return cq.Workplane().add(cq.Solid.makeCone(r0, r1, y1 - y0, pnt=cq.Vector(0, y0, 0), dir=cq.Vector(0, 1, 0)))
+
+
+def above(z, s):
+    return s.intersect(box(-60, 60, -20, LEN + 20, z, 60))
+
+
+def prism_yz(pts, x0, x1):
+    """Polygon in the YZ plane (y, z), extruded from x0 to x1."""
+    return cq.Workplane("YZ").workplane(offset=x0).polyline(pts).close().extrude(x1 - x0)
+
+
+def rrect_y(w, h, r, x, z, y0, y1):
+    sk = cq.Sketch().rect(w, h).vertices().fillet(r)
+    return cq.Workplane("XZ").workplane(offset=-y0).center(x, z).placeSketch(sk).extrude(-(y1 - y0))
+
+
+def slot_y(x, z, length, y0, y1, w=2.0):
+    return cq.Workplane("XZ").workplane(offset=-y0).center(x, z).slot2D(length, w).extrude(-(y1 - y0))
+
+
+def disc_inner(r, y0, y1, zmin):
+    return above(zmin, cyl_y(2 * r, 0, 0, y0, y1))
+
+
+# ======================================================================
+def make_shell():
+    outer = above(ZFLAT, cone_y(FR, RO, 0, TAPER).union(cyl_y(2 * RO, 0, 0, TAPER, LEN)))
+    inner = above(ZFLAT + FT, cone_y(FR - 0.83, RI, FT, TAPER + FT - 0.83)
+                  .union(cyl_y(2 * RI, 0, 0, TAPER + FT - 0.83, LEN + 1)))
+    s = outer.cut(inner)
+
+    # display: chamfered window, collar open at the top for the header tab, clamp bosses at 45 deg
+    s = s.cut(cone_y(DISP_WINDOW_D / 2 + FT, DISP_WINDOW_D / 2, -0.001, FT + 0.001))
+    s = s.cut(cyl_y(DISP_WINDOW_D, 0, 0, -1, FT + 1))
+    col_r = DISP_PCB_D / 2 + 0.5
+    collar = cyl_y(2 * col_r + 3.2, 0, 0, FT, FT + DISP_T).cut(cyl_y(2 * col_r, 0, 0, FT - 1, FT + DISP_T + 1))
+    collar = collar.cut(box(-11, 11, FT - 1, FT + DISP_T + 1, 0, 40))
+    s = s.union(collar)
+    for sx in (-1, 1):
+        c = 25 * math.cos(math.radians(45))
+        s = s.union(cyl_y(6.5, sx * c, sx * c, FT, FT + DISP_T).cut(cyl_y(1.7, sx * c, sx * c, FT, FT + DISP_T + 1)))
+
+    # rails that carry the chassis divider
+    for sx in (-1, 1):
+        # start at the front wall so the rail grows from the taper (no overhang)
+        rail = box(30.0 if sx > 0 else -36, 36 if sx > 0 else -30.0, FT, LEN - 4, ZDIV - DIV_T - 2.2, ZDIV - DIV_T - 0.1)
+        s = s.union(rail.intersect(outer))
+
+    # M3 screw bosses (grow from the front taper, so they print without support)
+    for sx in (-1, 1):
+        bx, bz = sx * BOSS[0], BOSS[1]
+        boss = cyl_y(8.0, bx, bz, FT, LEN).intersect(outer)
+        boss = boss.cut(cyl_y(2.5, bx, bz, LEN - 14, LEN + 1))
+        s = s.union(boss)
+    return s
+
+
+def chassis_outline(y0, y1, zmin, r=RI - CLR):
+    return disc_inner(r, y0, y1, zmin)
+
+
+def make_chassis():
+    # --- back cap with locating lip ---
+    cap = above(ZFLAT, cyl_y(2 * RO, 0, 0, LEN, LEN + CAP))
+    lip = chassis_outline(LEN - 3, LEN, ZFLAT + FT + CLR).cut(disc_inner(RI - CLR - 1.6, LEN - 4, LEN + 0.01, -60))
+    for sx in (-1, 1):
+        lip = lip.cut(cyl_y(9.5, sx * BOSS[0], BOSS[1], LEN - 5, LEN + 1))
+    lip = lip.cut(box(-40, -29, LEN - 5, LEN + 0.01, ZDIV - DIV_T - 2.5, ZDIV - DIV_T)).cut(
+        box(29, 40, LEN - 5, LEN + 0.01, ZDIV - DIV_T - 2.5, ZDIV - DIV_T))
+    c = cap.union(lip)
+
+    # --- divider, baffle ---
+    div = chassis_outline(DIV_Y0, LEN, ZDIV - DIV_T).intersect(box(-40, 40, DIV_Y0, LEN, ZDIV - DIV_T, ZDIV))
+    for sx in (-1, 1):   # wire notches next to the sensor fins (also a small chimney)
+        div = div.cut(box(min(sx * 18, sx * 26), max(sx * 18, sx * 26), LEN - 32, LEN - 20, ZDIV - 5, ZDIV + 1))
+    c = c.union(div)
+    c = c.union(box(-1, 1, DIV_Y0, LEN, ZFLAT + FT + CLR, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60)))
+
+    # --- sensor fins (boards stick on the inner face with foam tape) ---
+    for sx in (-1, 1):
+        x0, x1 = (FIN_X, FIN_X + FIN_T) if sx > 0 else (-FIN_X - FIN_T, -FIN_X)
+        fin = box(x0, x1, LEN - 42, LEN, -27.5, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60))
+        fin = fin.cut(box(x0 - 1, x1 + 1, LEN - 36, LEN - 8, -22, -11))          # window: wires + air
+        c = c.union(fin)
+
+    # --- ESP32 cradle ---
+    # front: support wedge under the antenna end (between the pin rows) with a stop lip
+    yf = ESP_Y0
+    c = c.union(prism_yz([(yf - 1.5, ZDIV), (yf - 1.5, ESP_ZB + 1.2), (yf - 0.2, ESP_ZB + 1.2),
+                          (yf - 0.2, ESP_ZB - 0.05), (yf + 4.0, ESP_ZB - 0.05),
+                          (yf + 4.0 + (ESP_ZB - ZDIV), ZDIV)], -7.5, 7.5))
+    # front side posts with snap lips over the PCB edge (45 deg gusset down to the divider)
+    for sx in (-1, 1):
+        x0, x1 = (ESP[0] / 2 + 0.3, ESP[0] / 2 + 2.3) if sx > 0 else (-ESP[0] / 2 - 2.3, -ESP[0] / 2 - 0.3)
+        ztop = ESP_ZB + ESP[2] + 1.2
+        c = c.union(prism_yz([(yf - 1.5, ZDIV), (yf - 1.5, ztop), (yf + 6, ztop),
+                              (yf + 6 + (ztop - ZDIV), ZDIV)], x0, x1))
+        lx0, lx1 = (ESP[0] / 2 - 0.6, x0 + 0.01) if sx > 0 else (x1 - 0.01, -ESP[0] / 2 + 0.6)
+        c = c.union(prism_yz([(yf + 0.5, ESP_ZB + ESP[2] + 0.05), (yf + 0.5, ztop), (yf + 4.5, ztop),
+                              (yf + 4.5, ESP_ZB + ESP[2] + 0.05)], lx0, lx1))
+    # back: shelf under the USB end, side guides, socket pocket in the cap
+    c = c.union(box(-7.5, 7.5, LEN - 5.5, LEN, ESP_ZB - 4, ESP_ZB - 0.05))
+    for sx in (-1, 1):
+        x0, x1 = (ESP[0] / 2 + 0.3, ESP[0] / 2 + 2.3) if sx > 0 else (-ESP[0] / 2 - 2.3, -ESP[0] / 2 - 0.3)
+        c = c.union(box(x0, x1, LEN - 7, LEN, ESP_ZB - 4, ESP_ZB + ESP[2] + 2))
+    c = c.cut(rrect_y(USB_SOCK[0] + 0.5, USB_SOCK[2] + 0.5, 1.0, 0, USB_ZC, LEN - 0.01, LEN + 1.2))   # socket nose
+    c = c.cut(rrect_y(13.0, 8.0, 2.5, 0, USB_ZC, LEN + 1.2, LEN + CAP + 1))                           # plug overmould
+
+    # --- vents (all in the cap) ---
+    vents = []
+    for z in (21.0, 25.0, 29.0):
+        vents.append((0, z, 2 * (math.sqrt(RI ** 2 - z ** 2) - 3.5)))
+    for z in (1.5, 5.5, 9.5):
+        vents.append((-20.0, z, 12.0))
+        if not BUTTON:
+            vents.append((20.0, z, 12.0))
+    for z in (-11.0, -15.0, -19.0, -23.0, -27.0):
+        half = math.sqrt(RI ** 2 - z ** 2) - 3.5
+        for sx in (-1, 1):
+            vents.append((sx * (2.5 + (half - 2.5) / 2), z, half - 2.5))
+    for x, z, ln in vents:
+        if ln > 4:
+            c = c.cut(slot_y(x, z, ln, LEN - 0.01, LEN + CAP + 1))
+    if BUTTON:
+        c = c.cut(cyl_y(7.0, *BUTTON_XZ, LEN - 1, LEN + CAP + 1))
+    # screw holes with a shallow head recess
+    for sx in (-1, 1):
+        c = c.cut(cyl_y(3.4, sx * BOSS[0], BOSS[1], LEN - 5, LEN + CAP + 1))
+        c = c.cut(cyl_y(6.4, sx * BOSS[0], BOSS[1], LEN + CAP - 1.2, LEN + CAP + 1))
+    return c
+
+
+def make_clamp():
+    c = cq.Workplane("XY").placeSketch(cq.Sketch().slot(50.0, 7.0)).extrude(2.5)
+    for sx in (-25, 25):
+        c = c.cut(cq.Workplane("XY").center(sx, 0).circle(1.2).extrude(3))
+    return c
+
+
+def clamp_in_place():
+    return (make_clamp().rotate((0, 0, 0), (1, 0, 0), 90).rotate((0, 0, 0), (0, 1, 0), -45)
+            .translate((0, FT + DISP_T + 2.5, 0)))
+
+
+# ---------- dummies: fit check + assembly picture ----------
+def dummies():
+    d = {}
+    d["esp_pcb"] = box(-ESP[0] / 2, ESP[0] / 2, ESP_Y0, ESP_Y1, ESP_ZB, ESP_ZB + ESP[2])
+    zt = ESP_ZB + ESP[2]
+    d["esp_module"] = box(-9, 9, ESP_Y0, ESP_Y0 + 25.5, zt, zt + 3.2)
+    d["esp_usb"] = box(-USB_SOCK[0] / 2, USB_SOCK[0] / 2, ESP_Y1 + 1 - USB_SOCK[1], ESP_Y1 + 1, zt, zt + USB_SOCK[2])
+    for sx in (-1, 1):   # header strips + pins, wires soldered and bent sideways
+        px = sx * 12.7
+        d[f"esp_pins{sx}"] = box(px - 1.27, px + 1.27, ESP_Y1 - 7 - 38.1 + 1.27, ESP_Y1 - 7 + 1.27, ESP_ZB - 8.5, ESP_ZB)
+    g0 = FT
+    d["disp_glass"] = cyl_y(DISP_GLASS_D, 0, 0, g0, g0 + DISP_T - 1.6)
+    d["disp_pcb"] = cyl_y(DISP_PCB_D, 0, 0, g0 + DISP_T - 1.6, g0 + DISP_T).union(
+        box(-9, 9, g0 + DISP_T - 1.6, g0 + DISP_T, 15, DISP_PCB_D / 2 + 8))
+    d["disp_plug"] = box(-9, 9, g0 + DISP_T, g0 + DISP_T + 2.5 + 14, 23.5, 26.3)     # pins bent back + 7-pin Dupont
+    yc = LEN - 4 - SB[0] / 2
+    d["sens_b"] = box(FIN_X - 1.05 - 1.6, FIN_X - 1.05, yc - SB[0] / 2, yc + SB[0] / 2, -18.0 - SB[1] / 2, -18.0 + SB[1] / 2)
+    d["sens_a"] = box(-FIN_X + 1.05, -FIN_X + 1.05 + 1.6, LEN - 6 - SA[0], LEN - 6, -17 - SA[1] / 2, -17 + SA[1] / 2)
+    return d
+
+
+def vol(a, b):
+    try:
+        return a.intersect(b).val().Volume()
+    except Exception:
+        return 0.0
+
+
+def export(shape, name):
+    cq.exporters.export(shape, str(OUT / f"{name}.stl"), tolerance=0.05, angularTolerance=0.1)
+
+
+def to_bed(shape):
+    bb = shape.val().BoundingBox()
+    return shape.translate((-bb.xmin, -bb.ymin, -bb.zmin))
+
+
+if __name__ == "__main__":
+    shell, chassis, clamp = make_shell(), make_chassis(), clamp_in_place()
+    print(f"outer: {2 * RO:.0f} W x {LEN + CAP:.0f} D x {RO - ZFLAT:.0f} H mm")
+
+    bad = 0
+    pairs = [("chassis", chassis, "shell", shell), ("clamp", clamp, "shell", shell), ("clamp", clamp, "chassis", chassis)]
+    for name, dm in dummies().items():
+        pairs += [(name, dm, "shell", shell), (name, dm, "chassis", chassis), (name, dm, "clamp", clamp)]
+    for an, a, bn, b in pairs:
+        v = vol(a, b)
+        if v > 0.05:
+            bad += 1
+            print(f"  COLLISION {an} x {bn}: {v:.2f} mm3")
+    esp = dummies()["esp_pcb"].union(dummies()["esp_usb"])
+    for dx, dy, dz in ((0, -1, 0), (0, 1, 0), (-1, 0, 0), (1, 0, 0), (0, 0, -1), (0, 0, 1)):
+        moved = esp.translate((dx, dy, dz))
+        held = vol(moved, chassis) > 0.01
+        print(f"  ESP32 nudge {dx:+} {dy:+} {dz:+}: {'held' if held else 'FREE'}")
+    # chassis must slide out straight backwards
+    stuck = [t for t in (1, 3, 10, 25, 45, 60) if vol(chassis.translate((0, t, 0)), shell) > 0.05]
+    print("  chassis slides out:", "yes" if not stuck else f"NO, hits at {stuck} mm")
+    print("fit check:", "OK" if bad == 0 else f"{bad} collisions")
+
+    # print orientations
+    export(to_bed(shell.rotate((0, 0, 0), (1, 0, 0), 90)), "airSensor_shell")         # lens face down
+    export(to_bed(chassis.rotate((0, 0, 0), (1, 0, 0), -90)), "airSensor_chassis")    # cap face down
+    export(make_clamp(), "airSensor_clamp")
+
+    # assembly (use orientation, flat on z = 0) + exploded view
+    lift = (RO, 0, -ZFLAT)
+    asm = shell.union(chassis).union(clamp)
+    for dm in dummies().values():
+        asm = asm.union(dm)
+    export(asm.translate(lift), "airSensor_assembly")

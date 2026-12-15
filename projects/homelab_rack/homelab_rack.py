@@ -30,7 +30,7 @@ DEV = {
     "wyse":   (184.0, 184.0, 35.6),
     "mac":    (127.0, 127.0, 50.0),
     "m900":   (179.0, 183.0, 34.5),
-    "fritz":  (200.0, 152.0, 45.0),
+    "fritz":  (208.0, 152.0, 45.0),   # AVM business sheet 208 x 150 x 37; consumer page says 200 x 152 x 45 - 200 did NOT fit
     "switch": (100.0, 64.0, 24.0),   # stands upright in the hub tray: 24 wide, 64 deep, 100 tall
 }
 BRICK = (105.0, 44.0, 28.5)         # power brick L x W x T (Lenovo Tiny 65 W) - measure yours
@@ -219,25 +219,44 @@ def hub_extras(t):
 # guides catch the SHELL at its widest (1 mm play): rear corner posts at the rolls,
 # side guides front + rear (mid-depth stays open for the side USB / TAE sockets),
 # front stops at the lip corners. Rear port panel (|x| < 79) stays free.
+# The shell is 208 wide, wider than IN_W (206): on this tray the side lips and the inner
+# faces of the rear posts are trimmed back to the guide face (|x| = 105). The posts are only
+# trimmed above FB_BASE_H + 4 (the narrow base passes below), so the peg sockets stay solid.
 FB_GAP = 1.0
 FB_REAR_H, FB_SIDE_H, FB_FRONT_H = 30.0, 26.0, 22.0   # above the tray floor
+FB_BASE = (175.0, 143.0)   # dark base the box stands on
+FB_BASE_H = 5.0            # shell overhang starts this high above the floor
+X_WALL = OUT_W / 2 - TRUSS_T                           # inner face of the side truss (112)
 
 
 def fritz_extras(t):
     w, d, _ = DEV["fritz"]
     xi = w / 2 + FB_GAP                                   # inner face of the side guides
     yf = STOP_Y - d - FB_GAP                              # front stop face
+    big = 1e3
     for s in (-1, 1):
-        def bx(x0, x1, y0, y1, h):
+        def bx(x0, x1, y0, y1, h, z0=0.0):
             a, b = sorted((s * x0, s * x1))
-            return box(a, b, y0, y1, 0, FLOOR_T + h)
-        # rear: L-shaped corner around each roll (back stop + side guide)
+            return box(a, b, y0, y1, z0, FLOOR_T + h)
+        # make room for the shell: trim the lips between the posts, notch the rear posts
+        t = t.cut(bx(IN_W / 2 - 1, xi, POST, D - POST, big, FLOOR_T))
+        t = t.cut(bx(IN_W / 2 - 1, xi, D - POST - 1, D + 1, big, FLOOR_T + FB_BASE_H - 1))
+        # rear: back stop behind each roll + side guide up to the (notched) post
         t = t.union(bx(82, IN_W / 2 + 0.5, STOP_Y, D, FB_REAR_H))
-        t = t.union(bx(xi, IN_W / 2 + 0.5, STOP_Y - 40, STOP_Y, FB_REAR_H))
+        t = t.union(bx(xi, X_WALL + 0.5, STOP_Y - 40, D - POST, FB_REAR_H))
         # front: side guide + stop in front of the lip corner
-        t = t.union(bx(xi, IN_W / 2 + 0.5, yf, yf + 32, FB_SIDE_H))
-        t = t.union(bx(62, IN_W / 2 + 0.5, yf - 4, yf, FB_FRONT_H))
+        t = t.union(bx(xi, X_WALL + 0.5, yf, yf + 32, FB_SIDE_H))
+        t = t.union(bx(62, X_WALL + 0.5, yf - 4, yf, FB_FRONT_H))
     return t
+
+
+def fritz_dummy(z):
+    """Base on the floor + overhanging shell above it (the real shape, for the fit checks)."""
+    w, d, h = DEV["fritz"]
+    bw, bd = FB_BASE
+    yc = STOP_Y - d / 2
+    base = box(-bw / 2, bw / 2, yc - bd / 2, yc + bd / 2, z, z + FB_BASE_H)
+    return base.union(device_block("fritz", 0, z + FB_BASE_H, h=h - FB_BASE_H))
 
 
 TIERS = [  # (name, device height, extras)
@@ -431,6 +450,8 @@ if __name__ == "__main__":
             devices.append(("mac", device_block("mac", MAC_X, zf)))
             sx = SW_X0 + SW_SLOT / 2
             devices.append(("switch", box(sx - SW_T / 2, sx + SW_T / 2, STOP_Y - SW_D, STOP_Y, zf, zf + SW_L)))
+        elif name == "fritz":
+            devices.append((name, fritz_dummy(zf)))
         else:
             devices.append((name, device_block(name, 0, zf)))
     # fit checks: devices must not touch any tray; pegs must not touch the tray above

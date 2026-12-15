@@ -11,6 +11,7 @@ It holds, from bottom to top:
 3. Lenovo ThinkCentre M900 Tiny
 4. Lenovo ThinkCentre M900 Tiny
 5. AVM FRITZ!Box 7530 AX (on top, so nothing blocks its WiFi)
+6. A cap with a hedgehog cut into it
 
 There is also a caddy for three laptop-style power bricks.
 
@@ -25,6 +26,7 @@ There is also a caddy for three laptop-style power bricks.
 | File | What it is |
 |---|---|
 | `homelab_tray_*.stl` | Trays to print (print `homelab_tray_m900.stl` twice) |
+| `homelab_cap.stl` | Top cap with the hedgehog |
 | `homelab_brick_caddy.stl` | Power-brick holder |
 | `homelab_assembly.stl` | Preview only, not for printing |
 | `viewer.html` | Interactive 3D view; download it and open it in a browser |

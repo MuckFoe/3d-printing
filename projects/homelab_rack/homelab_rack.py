@@ -11,12 +11,14 @@ Stack, bottom -> top (see DESIGN.md for the cabling plan):
   2  HUB: Mac mini (left) + D-Link DGS-105GL standing upright (right)
   3  Lenovo M900 Tiny A
   4  Lenovo M900 Tiny B
-  5  FRITZ!Box 7530 AX   (top - nothing metal above the WiFi)
+  5  FRITZ!Box 7530 AX   (top - nothing metal above the WiFi; tall guides grip its shell)
+  6  cap with the hedgehog icon (igel_icon.png) cut through
 Plus a caddy for the 3 laptop-style power bricks that stands next to the stack.
 
 Prints: floor on the bed, posts up, no supports. Use PETG/ASA near warm PCs.
 Run:  .venv/bin/python projects/homelab_rack/homelab_rack.py
 """
+import math
 from pathlib import Path
 
 import cadquery as cq
@@ -208,13 +210,156 @@ def hub_extras(t):
     return t
 
 
+
+# ---------- FRITZ!Box tray ----------
+# The 7530 AX is not a box: it stands on a dark base (~175 x 143 mm, 4 feet ~5 mm high) and
+# its white shell overhangs that by 10-15 mm per side - the rear corners are round "rolls"
+# (~33 mm dia.) floating 5-8 mm above the floor, the front lip sits 14-20 mm up.
+# Low rails at the shell outline never touch it, so the box slid around. Instead tall
+# guides catch the SHELL at its widest (1 mm play): rear corner posts at the rolls,
+# side guides front + rear (mid-depth stays open for the side USB / TAE sockets),
+# front stops at the lip corners. Rear port panel (|x| < 79) stays free.
+FB_GAP = 1.0
+FB_REAR_H, FB_SIDE_H, FB_FRONT_H = 30.0, 26.0, 22.0   # above the tray floor
+
+
+def fritz_extras(t):
+    w, d, _ = DEV["fritz"]
+    xi = w / 2 + FB_GAP                                   # inner face of the side guides
+    yf = STOP_Y - d - FB_GAP                              # front stop face
+    for s in (-1, 1):
+        def bx(x0, x1, y0, y1, h):
+            a, b = sorted((s * x0, s * x1))
+            return box(a, b, y0, y1, 0, FLOOR_T + h)
+        # rear: L-shaped corner around each roll (back stop + side guide)
+        t = t.union(bx(82, IN_W / 2 + 0.5, STOP_Y, D, FB_REAR_H))
+        t = t.union(bx(xi, IN_W / 2 + 0.5, STOP_Y - 40, STOP_Y, FB_REAR_H))
+        # front: side guide + stop in front of the lip corner
+        t = t.union(bx(xi, IN_W / 2 + 0.5, yf, yf + 32, FB_SIDE_H))
+        t = t.union(bx(62, IN_W / 2 + 0.5, yf - 4, yf, FB_FRONT_H))
+    return t
+
+
 TIERS = [  # (name, device height, extras)
     ("wyse",  DEV["wyse"][2],  pocket("wyse")),
     ("hub",   SW_L,            hub_extras),
     ("m900",  DEV["m900"][2],  pocket("m900")),
     ("m900",  DEV["m900"][2],  None),   # second M900 = same STL, printed twice
-    ("fritz", DEV["fritz"][2], pocket("fritz")),
+    ("fritz", DEV["fritz"][2], fritz_extras),
 ]
+
+
+# ---------- top cap with a hedgehog window over the FRITZ!Box LEDs ----------
+CAP_T = 3.0            # plate
+CAP_RIM = (4.0, 9.0)   # perimeter rim width, height (stiffens the 230 mm span)
+CAP_BOSS_H = 9.0       # corner blocks that hold the sockets
+VENT_Y, VENT_L = 172.0, 30.0   # vent slots over the box's rear (centre y, length)
+IGEL_W = 120.0         # hedgehog icon width on the cap (mm)
+IGEL_PNG = OUT / "igel_icon.png"     # black line art on white; only the black lines are cut out
+IGEL_BRIDGE = 1.8      # bridges across closed lines so no inner piece falls out (mm)
+IGEL_UP = 4            # upsampling of the icon before tracing (smoother edges)
+
+
+def _rdp(pts, eps):
+    """Ramer-Douglas-Peucker polyline simplification."""
+    import numpy as np
+    if len(pts) < 3:
+        return pts
+    a, b = pts[0], pts[-1]
+    ab = b - a
+    n = np.hypot(*ab)
+    d = (np.abs(ab[0] * (pts[:, 1] - a[1]) - ab[1] * (pts[:, 0] - a[0])) / n) if n > 1e-9 \
+        else np.hypot(*(pts - a).T)
+    i = int(np.argmax(d))
+    if d[i] > eps:
+        return np.vstack([_rdp(pts[:i + 1], eps)[:-1], _rdp(pts[i:], eps)])
+    return np.vstack([a, b])
+
+
+def igel_cutouts(width=IGEL_W, depth=10.0):
+    """Trace the black lines of IGEL_PNG into solids (centred on 0,0, z 0..depth).
+    Lines that enclose plate (body, head, ear, legs) would drop those pieces out,
+    so thin bridges are added: each enclosed piece gets 1-3 of them."""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage
+    import contourpy
+    im = Image.open(IGEL_PNG).convert("L")
+    im = im.resize((im.width * IGEL_UP, im.height * IGEL_UP), Image.BICUBIC)
+    dark = 1.0 - np.asarray(im, float) / 255.0
+    line = dark > 0.5
+    rows, cols = np.nonzero(line)
+    mm = width / (cols.max() - cols.min() + 1)                 # mm per pixel
+    cy, cx = (rows.min() + rows.max()) / 2, (cols.min() + cols.max()) / 2
+
+    lab, n = ndimage.label(~line)                              # 4-connected: corner touches don't count
+    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]]).tolist()) - {0}
+    anchored = np.isin(lab, list(border))
+    bridges = np.zeros_like(line)
+    yy, xx = np.mgrid[0:line.shape[0], 0:line.shape[1]]
+    todo = [k for k in range(1, n + 1) if k not in border]
+    while todo:
+        dist, (iy, ix) = ndimage.distance_transform_edt(~anchored, return_indices=True)
+        k = min(todo, key=lambda k: dist[lab == k].min())      # closest piece first
+        piece = lab == k
+        area = piece.sum() * mm * mm
+        nb = 3 if area > 600 else 2 if area > 60 else 1
+        avail = piece.copy()
+        for _ in range(nb):
+            dd = np.where(avail, dist, np.inf)
+            p = np.unravel_index(np.argmin(dd), dd.shape)
+            q = (iy[p], ix[p])
+            v = np.subtract(q, p, dtype=float)
+            L = np.hypot(*v) or 1.0
+            u = v / L
+            t = np.clip((yy - p[0]) * u[0] + (xx - p[1]) * u[1], -2, L + 2)
+            dseg = np.hypot(yy - (p[0] + t * u[0]), xx - (p[1] + t * u[1]))
+            bridges |= dseg <= IGEL_BRIDGE / mm / 2
+            avail &= np.hypot(yy - p[0], xx - p[1]) > (np.sqrt(area) / 1.6) / mm   # spread them out
+            if not avail.any():
+                break
+        anchored |= piece
+        todo.remove(k)
+
+    cut = ndimage.gaussian_filter((line & ~bridges).astype(float), 1.0)
+    polys, offs = contourpy.contour_generator(z=cut, fill_type="OuterOffset").filled(0.5, 2.0)
+    to_mm = lambda a: np.c_[(a[:, 0] - cx) * mm, -(a[:, 1] - cy) * mm]
+    out = None
+    for pts, off in zip(polys, offs):
+        solid = None
+        for j in range(len(off) - 1):
+            r = _rdp(to_mm(pts[off[j]:off[j + 1]]), 0.06)
+            if len(r) < 4:
+                continue
+            w = cq.Workplane().polyline([tuple(x) for x in r[:-1]]).close().extrude(depth)
+            solid = w if solid is None else solid.cut(w)
+        if solid is not None:
+            out = solid if out is None else out.union(solid)
+    return out
+
+
+def cap():
+    c = rrect_prism(0, D / 2, OUT_W, D, CORNER_R, 0, CAP_T)
+    rw, rh = CAP_RIM
+    ring = rrect_prism(0, D / 2, OUT_W, D, CORNER_R, 0, rh).cut(
+        rrect_prism(0, D / 2, OUT_W - 2 * rw, D - 2 * rw, 1, -1, rh + 2))
+    c = c.union(ring)
+    for sx in (-1, 1):
+        for py in POST_Y:
+            px = sx * X_POST
+            c = c.union(box(px - POST / 2, px + POST / 2, py - POST / 2, py + POST / 2, 0, CAP_BOSS_H))
+            c = c.cut(cq.Workplane().circle(SOCKET_D / 2).extrude(SOCKET_H).translate((px, py, 0)))
+            c = c.cut(cq.Workplane().add(cq.Solid.makeCone(SOCKET_D / 2 + 0.8, SOCKET_D / 2, 0.8))
+                      .translate((px, py, -1e-3)))
+    # hedgehog line art, turned 180 deg and centred in the free area between the front rim
+    # and the vent slots: only its black lines are cut through
+    y_mid = (CAP_RIM[0] + VENT_Y - VENT_L / 2) / 2
+    c = c.cut(igel_cutouts(IGEL_W, CAP_T + 2).rotate((0, 0, 0), (0, 0, 1), 180).translate((0, y_mid, -1)))
+    # vent slots over the rear half (the box breathes upwards)
+    for i in range(-6, 7):
+        x = i * 14.0
+        c = c.cut(rrect_prism(x, VENT_Y, 6, VENT_L, 2.9, -1, CAP_T + 2))
+    return c
 
 
 # ---------- power-brick caddy ----------
@@ -267,6 +412,9 @@ if __name__ == "__main__":
         stack.append((name, z, t, pitch))
         z += pitch
     total_h = z
+    top = cap()
+    export(top, "homelab_cap")
+    stack.append(("cap", z, top, 0.0))
     cad = caddy()
     export(cad, "homelab_brick_caddy")
 
@@ -277,6 +425,8 @@ if __name__ == "__main__":
         placed = t.translate((0, 0, z0))
         asm = placed if asm is None else asm.union(placed, clean=False)
         zf = z0 + FLOOR_T
+        if name == "cap":
+            continue
         if name == "hub":
             devices.append(("mac", device_block("mac", MAC_X, zf)))
             sx = SW_X0 + SW_SLOT / 2

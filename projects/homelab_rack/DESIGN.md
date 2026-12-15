@@ -72,6 +72,16 @@ You need 6 sockets: Mac mini (C7 cord), 2× Lenovo brick, Dell brick, FRITZ!Box 
 - **Heat**: the Wyse 5070 is fanless and sits at the bottom. The Mac mini pulls air in through its bottom rim, and the open floor grid lets it breathe. Leave the cubby open at the front, or at least at the back.
 - **Dimensions to double-check before printing** (all are constants at the top of `homelab_rack.py`): the switch (D-Link publishes two different sizes) and your power bricks (`BRICK`). Edit, then run `tools/build.sh projects/homelab_rack`.
 
+## FRITZ!Box tray v2 + hedgehog cap (2026-12-15)
+
+The first FRITZ!Box tray let the box slide: the 7530 AX stands on a dark base (~175 × 143 mm, 4 feet) and its white shell overhangs that by 10–15 mm per side, so the 6 mm rails at the 200 × 152 outline touched nothing. v2 grips the shell where it is widest, with 1 mm play:
+
+- **Rear corners:** L-shaped posts, 30 mm tall, around the two round "rolls" (back stop + side guide). The port panel between them (|x| < 79 mm) stays free.
+- **Front corners:** side guides (26 mm) + front stops (22 mm) at the corners of the front lip; the middle of the front stays open.
+- **Sides, mid-depth:** open, for the USB (left) and phone/TAE (right) sockets.
+
+The **cap** sits on the FRITZ!Box tray's pegs, 3 mm above the box. Only the black lines of the hedgehog icon are cut through (`igel_icon.png`, a licensed stock image kept out of the repo – put any black-on-white line-art PNG there to rebuild the cap); the script adds 1.8 mm bridges so the body, head, ear and legs don't fall out. The WLAN, Fon/DECT and Connect/WPS LED bars are also the buttons: lift the cap to press them.
+
 ## Parts & printing
 
 | STL | Qty | Size (mm) | Notes |
@@ -79,7 +89,8 @@ You need 6 sockets: Mac mini (C7 cord), 2× Lenovo brick, Dell brick, FRITZ!Box 
 | `homelab_tray_wyse.stl` | 1 | 230 × 198 × 47 | bottom tier |
 | `homelab_tray_hub.stl` | 1 | 230 × 198 × 111 | **Mac mini tray**: Mac pocket (left) + upright switch cradle (right) |
 | `homelab_tray_m900.stl` | **2** | 230 × 198 × 46 | |
-| `homelab_tray_fritz.stl` | 1 | 230 × 198 × 56 | top tier |
+| `homelab_tray_fritz.stl` | 1 | 230 × 198 × 56 | top tier, v2: tall corner guides that catch the FRITZ!Box **shell** (see below) |
+| `homelab_cap.stl` | 1 | 230 × 198 × 9 | lid on top of the FRITZ!Box tray; hedgehog line art cut through, vent slots at the back |
 | `homelab_brick_caddy.stl` | 1 | 132 × 113 × 32 | |
 | `homelab_assembly.stl` | – | preview only | trays + device dummies, not for printing |
 

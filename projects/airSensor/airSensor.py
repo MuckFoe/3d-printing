@@ -5,7 +5,7 @@ Flat underside so it sits on a shelf.
 
 Everything except the display lives on a slide-out CHASSIS (back cap + divider
 + baffle + ESP32 cradle + sensor fins). You wire it all on the bench, plug the
-display's 7-pin plug on, slide the chassis into the tube, two screws, done.
+display's 7-pin plug on, slide the chassis into the tube, two M2 screws, done.
 
     side section (front left)              back cap (from behind)
    ┌────────────────────────────────┐     .-'''''''''''-.
@@ -22,8 +22,10 @@ x = z = 0, +x = right when you look at the screen, z up.
 Parts (no supports):
   airSensor_shell    lens face on the bed
   airSensor_chassis  back cap outside face on the bed, everything grows up from it
-  airSensor_clamp    flat bar, holds the display (2x M2x6 self-tapping)
-Screws: 2x M3x10 self-tapping (chassis -> shell), 2x M2x6 (clamp).
+  airSensor_clamp    flat bar, holds the display
+Fasteners: 4x M2 heat-set inserts (OD 3.22: 2x 4 mm in the shell bosses,
+2x 3 mm in the display-clamp bosses) and 4x M2 screws, 6.5 mm long incl. head
+(longer ones up to 11 mm also fit the shell bosses).
 Run:  .venv/bin/python projects/airSensor/airSensor.py
 """
 import math
@@ -59,7 +61,15 @@ ESP_Y1 = LEN                      # PCB USB end touches the cap
 ESP_Y0 = ESP_Y1 - ESP[1]
 FIN_X = 14.6                      # sensor fin inner face (boards stick on it, chips face the baffle)
 FIN_T = 1.6
-BOSS = (25.0, 15.6)               # M3 screw boss centre (x = +-25)
+BOSS = (25.0, 15.6)               # chassis screw boss centre (x = +-25)
+
+# ---------- M2 heat-set inserts + screws (user's kit) ----------
+INS_D = 3.22                      # insert knurl diameter (measured)
+INS_HOLE = 3.0                    # hole for it: ~0.2 under the knurl so the brass grips
+INS_L_SHELL = 4.0                 # insert in the shell bosses (kit has 2..6 mm)
+INS_L_CLAMP = 3.0                 # insert in the display-clamp bosses (thin front wall behind them)
+SCREW_CLR = 2.4                   # M2 clearance hole
+HEAD_D, HEAD_REC = 3.8, 1.5       # screw head 3.4 x 1.4 mm -> sits flush in the back cap
 BUTTON = True                     # 7 mm hole for a panel push button in the cap
 BUTTON_XZ = (21.0, 3.0)         # x > 0: right side seen from the front (left seen from the back), next to the VIN pin row
 
@@ -100,6 +110,18 @@ def disc_inner(r, y0, y1, zmin):
     return above(zmin, cyl_y(2 * r, 0, 0, y0, y1))
 
 
+def insert_hole(x, z, y_mouth, ins_len, tip):
+    """Hole for a heat-set insert pressed in along -Y from y_mouth: insert pocket
+    (0.3 deeper than the insert, room for melted plastic), 0.4 mm lead-in chamfer,
+    and an M2 clearance hole `tip` deep beyond it for longer screws."""
+    h = cyl_y(INS_HOLE, x, z, y_mouth - ins_len - 0.3, y_mouth + 1)
+    lead = cq.Solid.makeCone(INS_HOLE / 2, INS_HOLE / 2 + 0.4, 0.4, pnt=cq.Vector(x, y_mouth - 0.4, z), dir=cq.Vector(0, 1, 0))
+    h = h.union(cq.Workplane().add(lead))
+    if tip:
+        h = h.union(cyl_y(2.2, x, z, y_mouth - ins_len - 0.3 - tip, y_mouth))
+    return h
+
+
 # ======================================================================
 def make_shell():
     outer = above(ZFLAT, cone_y(FR, RO, 0, TAPER).union(cyl_y(2 * RO, 0, 0, TAPER, LEN)))
@@ -116,7 +138,8 @@ def make_shell():
     s = s.union(collar)
     for sx in (-1, 1):
         c = 25 * math.cos(math.radians(45))
-        s = s.union(cyl_y(6.5, sx * c, sx * c, FT, FT + DISP_T).cut(cyl_y(1.7, sx * c, sx * c, FT, FT + DISP_T + 1)))
+        s = s.union(cyl_y(6.5, sx * c, sx * c, FT, FT + DISP_T))
+        s = s.cut(insert_hole(sx * c, sx * c, FT + DISP_T, INS_L_CLAMP, tip=0))
 
     # rails that carry the chassis divider
     for sx in (-1, 1):
@@ -124,12 +147,12 @@ def make_shell():
         rail = box(30.0 if sx > 0 else -36, 36 if sx > 0 else -30.0, FT, LEN - 4, ZDIV - DIV_T - 2.2, ZDIV - DIV_T - 0.1)
         s = s.union(rail.intersect(outer))
 
-    # M3 screw bosses (grow from the front taper, so they print without support)
+    # screw bosses with M2 inserts (grow from the front taper, so they print without support)
     for sx in (-1, 1):
         bx, bz = sx * BOSS[0], BOSS[1]
         boss = cyl_y(8.0, bx, bz, FT, LEN).intersect(outer)
-        boss = boss.cut(cyl_y(2.5, bx, bz, LEN - 14, LEN + 1))
         s = s.union(boss)
+        s = s.cut(insert_hole(bx, bz, LEN, INS_L_SHELL, tip=6.0))
     return s
 
 
@@ -201,17 +224,17 @@ def make_chassis():
             c = c.cut(slot_y(x, z, ln, LEN - 0.01, LEN + CAP + 1))
     if BUTTON:
         c = c.cut(cyl_y(7.0, *BUTTON_XZ, LEN - 1, LEN + CAP + 1))
-    # screw holes with a shallow head recess
+    # M2 clearance holes with a recess for the screw heads
     for sx in (-1, 1):
-        c = c.cut(cyl_y(3.4, sx * BOSS[0], BOSS[1], LEN - 5, LEN + CAP + 1))
-        c = c.cut(cyl_y(6.4, sx * BOSS[0], BOSS[1], LEN + CAP - 1.2, LEN + CAP + 1))
+        c = c.cut(cyl_y(SCREW_CLR, sx * BOSS[0], BOSS[1], LEN - 5, LEN + CAP + 1))
+        c = c.cut(cyl_y(HEAD_D, sx * BOSS[0], BOSS[1], LEN + CAP - HEAD_REC, LEN + CAP + 1))
     return c
 
 
 def make_clamp():
     c = cq.Workplane("XY").placeSketch(cq.Sketch().slot(50.0, 7.0)).extrude(2.5)
     for sx in (-25, 25):
-        c = c.cut(cq.Workplane("XY").center(sx, 0).circle(1.2).extrude(3))
+        c = c.cut(cq.Workplane("XY").center(sx, 0).circle(SCREW_CLR / 2).extrude(3))
     return c
 
 

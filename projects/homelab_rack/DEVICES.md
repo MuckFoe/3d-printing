@@ -1,5 +1,9 @@
 # Homelab rack – device dimensions
 
+> **⚠ Measure before printing.** Every size below comes from spec sheets or photos, not calipers, and they have already been wrong once (FRITZ!Box: the 200 mm pocket was too narrow). Measure each device and brick yourself and update this table before printing the next tray.
+>
+> **Open: measure the FRITZ!Box 7530 AX:** shell width and depth at the widest point, height, base footprint (W × D), and how high the shell's lower edge sits at the sides, rear rolls and front lip. The tray currently fits up to 210 × 153 mm.
+
 Everything that goes into the rack, with the sizes used in `homelab_rack.py`.
 All values in **mm**, written as **W × D × H as the device sits in the rack** (lying flat, ports facing the back).
 Researched 2026-12-09. Manufacturer figures where available – **measure your own units before printing**, especially power bricks.

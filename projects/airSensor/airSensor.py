@@ -5,8 +5,9 @@ Flat underside so it sits on a shelf.
 
 Everything except the display lives on a slide-out CHASSIS (back cap + divider
 + baffle + ESP32 cradle + sensor fins). You wire it all on the bench (screen
-wires soldered to its cut header pins), clamp the screen in the shell, slide
-the chassis into the tube, two M2 screws, done.
+and sensor wires soldered to their cut header pins, the other wire ends plug
+onto the ESP32's pins with female Dupont plugs: no soldering on the ESP32),
+clamp the screen in the shell, slide the chassis into the tube, two M2 screws, done.
 
     side section (front left)              back cap (from behind)
    ┌────────────────────────────────┐     .-'''''''''''-.
@@ -36,19 +37,19 @@ import cadquery as cq
 
 OUT = Path(__file__).parent
 
-# ---------- electronics (mm) - estimates, see ENCLOSURE.md section 7 ----------
-ESP = (28.3, 51.5, 1.6)           # PCB W x L x T
+# ---------- electronics (mm) - measured 2026-12-16 unless marked, see ENCLOSURE.md section 7 ----------
+ESP = (28.3, 51.5, 1.6)           # PCB W x L x T (user confirmed)
 USB_SOCK = (9.0, 7.5, 3.3)        # W x L x H, sticks out 1 mm past the PCB end
-DISP_PCB_D, DISP_GLASS_D, DISP_T = 39.0, 36.0, 4.5
+DISP_PCB_D, DISP_GLASS_D, DISP_T = 37.96, 36.2, 4.42
 DISP_WINDOW_D = 33.8
-SA = (15.0, 15.0)                 # AHT20 + BMP280 board L x H (stands along the tube)
-SB = (25.0, 21.0)                 # ENS160 + AHT21 board
+SA = (14.3, 14.3)                 # AHT20 + BMP280 board L x H (stands along the tube)
+SB = (24.2, 19.3)                 # ENS160 + AHT21 board (8-pin row on a 24.2 edge)
 
 # ---------- tube ----------
 RO, RI = 35.0, 33.0               # outer / inner radius
 LEN = 66.0                        # front face -> back opening
 FT = 2.0                          # front wall
-FR, TAPER = 27.0, 8.0             # flat front face radius, 45 deg taper length
+FR, TAPER = 30.5, 4.5             # flat front face radius, 45 deg taper length (display tab corners reach r = 31.7)
 ZFLAT = -32.0                     # flat underside (outer)
 CAP = 3.0                         # back cap thickness
 CLR = 0.4                         # chassis <-> tube clearance (radial)
@@ -57,7 +58,13 @@ CLR = 0.4                         # chassis <-> tube clearance (radial)
 ZDIV = -5.0                       # divider top
 DIV_T = 2.0
 DIV_Y0 = 12.0                     # divider front end (room behind the display for its wires)
-ESP_ZB = 10.0                     # ESP32 PCB bottom
+# ESP32 pins point down; female Dupont plugs push on them (no soldering on the ESP32).
+# Stack below the PCB: header strip, plug housing, then room for the wire to bend.
+ESP_STRIP = 2.5                   # header plastic under the PCB (T)
+DUPONT_L = 14.0                   # female Dupont housing length (T, measure one)
+WIRE_BEND = 5.0                   # below the plug: wire leaves straight, then bends (thin silicone wire)
+ESP_ZB = 18.0                     # ESP32 PCB bottom (was 10 with soldered wires)
+assert ESP_ZB - ESP_STRIP - DUPONT_L - WIRE_BEND >= ZDIV + 1.0, "no room for the Dupont plugs"
 ESP_Y1 = LEN                      # PCB USB end touches the cap
 ESP_Y0 = ESP_Y1 - ESP[1]
 FIN_X = 11.6                      # sensor fin inner face (boards stick on it, chips face the baffle)
@@ -65,17 +72,19 @@ FIN_T = 1.6
 FOAM = 1.05                       # foam tape between board and fin
 
 # ---------- pin headers (typical sizes - measure and correct) ----------
-HDR_STRIP = 2.5                   # black plastic strip behind the board
+HDR_STRIP = 2.5                   # black plastic strip behind the board (measured)
 HDR_BACK = 4.0                    # behind the strip: pins cut to ~2 mm stubs + solder + wire bend
 HDR_EDGE = 0.6                    # board edge -> plastic strip
-# sensors stand along the tube; pin row is vertical at the FRONT end of each board
+# sensors stand along the tube. row="front": pin row vertical at the board's FRONT end (fin starts behind it);
+# row="top": pin row along the TOP edge (fin stops below it, wires go straight up through the divider)
 SENS = {
-    "sens_a": dict(side=-1, L=SA[0], H=SA[1], y1=LEN - 6, zc=-17.0, pins=4),   # AHT20+BMP280, left
-    "sens_b": dict(side=1, L=SB[0], H=SB[1], y1=LEN - 4, zc=-18.0, pins=8),    # ENS160+AHT21, right
+    "sens_a": dict(side=-1, L=SA[0], H=SA[1], y1=LEN - 6, zc=-17.0, pins=4, row="front"),  # AHT20+BMP280, left
+    "sens_b": dict(side=1, L=SB[0], H=SB[1], y1=LEN - 4, zc=-19.0, pins=8, row="top"),     # ENS160+AHT21, right
 }
 # screen: right-angle header on the tab, pins cut after the bend, wires soldered on (no plug)
-DISP_TAB = 8.0                    # tab sticks out past the round PCB (points UP in the tube)
-DISP_ROW_R = 23.5                 # pin row distance from the screen centre
+DISP_TAB = 10.6                   # tab sticks out past the round PCB (points UP in the tube)
+DISP_TAB_W = 23.0                 # tab width; M2-ish holes 2 mm from its sides, 5 mm from its end (unused)
+DISP_ROW_R = DISP_PCB_D / 2 + DISP_TAB - 2.0   # pin row centre: ESTIMATE ~2 mm in from the tab end
 DISP_ROW_W = 18.0                 # 7 pins x 2.54 + strip ends
 BOSS = (25.0, 15.6)               # chassis screw boss centre (x = +-25)
 
@@ -87,7 +96,7 @@ INS_L_CLAMP = 3.0                 # insert in the display-clamp bosses (thin fro
 SCREW_CLR = 2.4                   # M2 clearance hole
 HEAD_D, HEAD_REC = 3.8, 1.5       # screw head 3.4 x 1.4 mm -> sits flush in the back cap
 BUTTON = True                     # 7 mm hole for a panel push button in the cap
-BUTTON_XZ = (21.0, 3.0)         # x > 0: right side seen from the front (left seen from the back), next to the VIN pin row
+BUTTON_XZ = (21.0, 3.0)           # x > 0: right side seen from the front (left seen from the back), below the VIN pin row
 
 USB_ZC = ESP_ZB + ESP[2] + USB_SOCK[2] / 2
 
@@ -150,7 +159,7 @@ def make_shell():
     s = s.cut(cyl_y(DISP_WINDOW_D, 0, 0, -1, FT + 1))
     col_r = DISP_PCB_D / 2 + 0.5
     collar = cyl_y(2 * col_r + 3.2, 0, 0, FT, FT + DISP_T).cut(cyl_y(2 * col_r, 0, 0, FT - 1, FT + DISP_T + 1))
-    collar = collar.cut(box(-11, 11, FT - 1, FT + DISP_T + 1, 0, 40))
+    collar = collar.cut(box(-DISP_TAB_W / 2 - 0.5, DISP_TAB_W / 2 + 0.5, FT - 1, FT + DISP_T + 1, 0, 40))
     s = s.union(collar)
     for sx in (-1, 1):
         c = 25 * math.cos(math.radians(45))
@@ -189,8 +198,13 @@ def make_chassis():
     # --- divider, baffle ---
     div = chassis_outline(DIV_Y0, LEN, ZDIV - DIV_T).intersect(box(-40, 40, DIV_Y0, LEN, ZDIV - DIV_T, ZDIV))
     for sv in SENS.values():   # wire notch right above each pin row (also a small chimney)
-        sx, ry = sv["side"], sv["y1"] - sv["L"] + HDR_EDGE + 1.27
-        div = div.cut(box(min(sx * 17, sx * 25), max(sx * 17, sx * 25), ry - 5, ry + 5, ZDIV - 5, ZDIV + 1))
+        sx = sv["side"]
+        if sv["row"] == "front":
+            ry = sv["y1"] - sv["L"] + HDR_EDGE + 1.27
+            nx, ny0, ny1 = (17, 25), ry - 5, ry + 5
+        else:   # long notch over the whole row, right above the stubs
+            nx, (ny0, ny1) = (FIN_X - 1.0, FIN_X + 8.0), row_span_y(sv, 3.0)
+        div = div.cut(box(min(sx * nx[0], sx * nx[1]), max(sx * nx[0], sx * nx[1]), ny0, ny1, ZDIV - 5, ZDIV + 1))
     c = c.union(div)
     c = c.union(box(-1, 1, DIV_Y0, LEN, ZFLAT + FT + CLR, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60)))
 
@@ -199,10 +213,14 @@ def make_chassis():
     for sv in SENS.values():
         sx = sv["side"]
         x0, x1 = (FIN_X, FIN_X + FIN_T) if sx > 0 else (-FIN_X - FIN_T, -FIN_X)
-        fy0 = sv["y1"] - sv["L"] + HDR_EDGE + 2.54 + 0.8
-        fin = box(x0, x1, fy0, LEN, -27.5, ZDIV - DIV_T).intersect(chassis_outline(0, LEN + 1, -60))
-        if LEN - 8 - (fy0 + 4) > 6:
-            fin = fin.cut(box(x0 - 1, x1 + 1, fy0 + 4, LEN - 8, -22, -12))          # window: air
+        if sv["row"] == "front":
+            fy0, ftop, win = sv["y1"] - sv["L"] + HDR_EDGE + 2.54 + 0.8, ZDIV - DIV_T, (-22, -12)
+        else:   # fin stops below the pin row, so the strip and stubs sit above it
+            fy0, ftop = sv["y1"] - sv["L"], row_z(sv)[0] - 0.1   # the strip rests on the fin top
+            win = (-24, ftop - 3)
+        fin = box(x0, x1, fy0, LEN, -27.5, ftop).intersect(chassis_outline(0, LEN + 1, -60))
+        if LEN - 8 - (fy0 + 4) > 6 and win[1] - win[0] > 3:
+            fin = fin.cut(box(x0 - 1, x1 + 1, fy0 + 4, LEN - 8, *win))          # window: air
         c = c.union(fin)
 
     # --- ESP32 cradle ---
@@ -230,8 +248,14 @@ def make_chassis():
 
     # --- vents (all in the cap) ---
     vents = []
-    for z in (21.0, 25.0, 29.0):
+    # ESP exhaust: two full rows above the USB recess, short rows beside it (clear of the side guides)
+    for z in (28.5, 31.0):
         vents.append((0, z, 2 * (math.sqrt(RI ** 2 - z ** 2) - 3.5)))
+    usb_top = USB_ZC + 4.0
+    for z, x0 in ((usb_top - 0.5, 9.0), (usb_top - 4.5, 9.0)):
+        x1 = min(math.sqrt(RI ** 2 - (z + 1) ** 2) - 3.5, ESP[0] / 2 - 0.5 if z - 1 < ESP_ZB + ESP[2] + 2 else 99)
+        for sx in (-1, 1):
+            vents.append((sx * (x0 + x1) / 2, z, x1 - x0))
     for z in (1.5, 5.5, 9.5):
         vents.append((-20.0, z, 12.0))
         if not BUTTON:
@@ -271,13 +295,16 @@ def dummies():
     zt = ESP_ZB + ESP[2]
     d["esp_module"] = box(-9, 9, ESP_Y0, ESP_Y0 + 25.5, zt, zt + 3.2)
     d["esp_usb"] = box(-USB_SOCK[0] / 2, USB_SOCK[0] / 2, ESP_Y1 + 1 - USB_SOCK[1], ESP_Y1 + 1, zt, zt + USB_SOCK[2])
-    for sx in (-1, 1):   # header strips + pins, wires soldered and bent sideways
-        px = sx * 12.7
-        d[f"esp_pins{sx}"] = box(px - 1.27, px + 1.27, ESP_Y1 - 7 - 38.1 + 1.27, ESP_Y1 - 7 + 1.27, ESP_ZB - 8.5, ESP_ZB)
+    for sx in (-1, 1):   # header strips, female Dupont plugs pushed on, wires leave straight down then bend
+        px, ya, yb = sx * 12.7, ESP_Y1 - 7 - 38.1 + 1.27, ESP_Y1 - 7 + 1.27
+        zs = ESP_ZB - ESP_STRIP
+        d[f"esp_pins{sx}"] = box(px - 1.27, px + 1.27, ya, yb, zs, ESP_ZB)
+        d[f"esp_plugs{sx}"] = box(px - 1.27, px + 1.27, ya, yb, zs - DUPONT_L, zs)
+        d[f"esp_wires{sx}"] = box(px - 0.8, px + 0.8, ya, yb, zs - DUPONT_L - WIRE_BEND, zs - DUPONT_L)
     g0 = FT
     d["disp_glass"] = cyl_y(DISP_GLASS_D, 0, 0, g0, g0 + DISP_T - 1.6)
     d["disp_pcb"] = cyl_y(DISP_PCB_D, 0, 0, g0 + DISP_T - 1.6, g0 + DISP_T).union(
-        box(-9, 9, g0 + DISP_T - 1.6, g0 + DISP_T, 15, DISP_PCB_D / 2 + 8))
+        box(-DISP_TAB_W / 2, DISP_TAB_W / 2, g0 + DISP_T - 1.6, g0 + DISP_T, 15, DISP_PCB_D / 2 + DISP_TAB))
     yb = g0 + DISP_T
     d["disp_hdr"] = box(-DISP_ROW_W / 2, DISP_ROW_W / 2, yb, yb + HDR_STRIP, DISP_ROW_R - 1.3, DISP_ROW_R + 1.3)
     d["disp_wires"] = box(-DISP_ROW_W / 2, DISP_ROW_W / 2, yb + HDR_STRIP, yb + HDR_STRIP + HDR_BACK,
@@ -288,10 +315,31 @@ def dummies():
         def bx(a, b):
             return (a, b) if sx > 0 else (-b, -a)
         d[name] = box(*bx(xb - 1.6, xb), y0, y1, sv["zc"] - sv["H"] / 2, sv["zc"] + sv["H"] / 2)
-        row = sv["pins"] * 2.54
-        d[name + "_hdr"] = box(*bx(xb, xb + HDR_STRIP + HDR_BACK), y0 + HDR_EDGE, y0 + HDR_EDGE + 2.54,
-                               sv["zc"] - row / 2, sv["zc"] + row / 2)
+        if sv["row"] == "front":
+            row = sv["pins"] * 2.54
+            d[name + "_hdr"] = box(*bx(xb, xb + HDR_STRIP + HDR_BACK), y0 + HDR_EDGE, y0 + HDR_EDGE + 2.54,
+                                   sv["zc"] - row / 2, sv["zc"] + row / 2)
+        else:
+            ry0, ry1 = row_span_y(sv)
+            rz0, rz1 = row_z(sv)
+            d[name + "_hdr"] = box(*bx(xb, xb + HDR_STRIP + HDR_BACK), ry0, ry1, rz0, rz1)
+            # wires leave the stubs, then rise through the inner part of the divider notch
+            # (inside the ESP post gusset) straight up into the Dupont plugs on the ESP32 pin row above
+            d[name + "_wires"] = box(*bx(xb + HDR_STRIP, xb + HDR_STRIP + HDR_BACK), ry0, ry1, rz1, ZDIV - DIV_T).union(
+                box(*bx(FIN_X - 0.8, ESP[0] / 2 + 0.1), ry0, ry1, ZDIV - DIV_T, ZDIV + 1))
     return d
+
+
+def row_span_y(sv, grow=0.0):
+    """y range of a pin row that runs along the board's top edge (centred on the board)."""
+    yc, half = sv["y1"] - sv["L"] / 2, sv["pins"] * 2.54 / 2
+    return yc - half - grow, yc + half + grow
+
+
+def row_z(sv):
+    """z range of the plastic strip of a pin row along the top edge."""
+    top = sv["zc"] + sv["H"] / 2 - HDR_EDGE
+    return top - 2.54, top
 
 
 def vol(a, b):

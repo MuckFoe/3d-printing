@@ -63,6 +63,7 @@ def splice(x, y, kind):
 # ---- ESP32 (top view, USB up) ----
 board(-24, 7, 48, 82, "#262626", "", "")
 ax.text(0, 2, "ESP32 · chips up · seen from above", ha="center", fontsize=9, weight="bold")
+ax.text(0, 10.5, "all pins: Dupont plugs\nno solder", ha="center", va="center", fontsize=7.5, color="#f0d080", zorder=6)
 ax.add_patch(FancyBboxPatch((-5, 86), 10, 8, boxstyle="round,pad=0,rounding_size=1.5", fc="#b9bcc2", ec="#555"))
 ax.text(0, 100, "USB-C → back cap", ha="center", fontsize=9)
 for i, n in enumerate(LEFT):
@@ -74,7 +75,7 @@ R = {n: (20, pin_y(i)) for i, n in enumerate(RIGHT) if n != "GND"}
 R["GND"] = (20, pin_y(1))
 
 # ---- display plug (front, bottom) ----
-board(-75, -62, 80, 12, "#2a6fb0", "round display  (wires soldered to cut pins)")
+board(-75, -62, 80, 12, "#2a6fb0", "display (soldered)")
 DPINS = ["RST", "CS", "DC", "SDA", "SCL", "GND", "VCC"]
 D = {}
 for k, n in enumerate(DPINS):

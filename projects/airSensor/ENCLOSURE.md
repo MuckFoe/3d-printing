@@ -2,7 +2,8 @@
 
 Everything needed to design a case: what the device is, every part with its size, how the parts are wired, and the rules for heat and airflow.
 
-> **Measurement status.** No part has been measured with calipers yet. Each size is marked:
+> **Measurement status.** Measured with calipers on 2026-12-16: display, ESP32 (confirmed), both sensor boards, header strip. Sizes still estimated are marked:
+> - **M** = measured
 > - **E** = estimated from a photo (breadboard holes are 2.54 mm apart, so they work as a ruler), about ±1 mm
 > - **T** = typical size for this kind of module, could be off by a few mm
 > - **?** = guess only
@@ -29,10 +30,10 @@ The case has two jobs that work against each other: show the round display nicel
 
 | # | Part | Board size (L × W) | Height | Status | Mounting holes |
 |---|---|---|---|---|---|
-| 1 | ESP32 DevKit, 30-pin (HW‑394, ESP‑32D module, USB‑C, CH340) | **51.5 × 28.3 mm** | ~13 mm incl. pins (see 3.1) | E | none |
-| 2 | 1.28" round TFT, GC9A01, 240×240 | round PCB **Ø ≈ 39 mm** + header tab | ~5 mm + header | T | ? |
-| 3 | AHT20 + BMP280 board (SimpleRobot, purple) | **≈ 15 × 15 mm** | ~3 mm + header | ? | 2 holes, Ø ≈ 2 mm (M2?) |
-| 4 | ENS160 + AHT21 board (blue) | **≈ 25 × 21 mm** | ~3 mm + header | ? | 1–2 holes, Ø ≈ 2–3 mm |
+| 1 | ESP32 DevKit, 30-pin (HW‑394, ESP‑32D module, USB‑C, CH340) | **51.5 × 28.3 mm** | ~13 mm incl. pins (see 3.1) | M | none |
+| 2 | 1.28" round TFT, GC9A01, 240×240 | round PCB **Ø 37.96 mm** + header tab 23 × 10.6 mm | 4.42 mm + header | M | 2 on the tab |
+| 3 | AHT20 + BMP280 board (SimpleRobot, purple) | **14.3 × 14.3 mm** | ~3 mm + header | M | 2 holes, Ø 2–3 mm, 1.5 mm from the sides |
+| 4 | ENS160 + AHT21 board (blue) | **24.2 × 19.3 mm** | ~3 mm + header | M | holes measured, unused |
 | 5 | USB‑C cable | plug ~ 12 × 6.5 mm, overmould ~ 20–25 mm long | | T | |
 | (6) | Breadboard (only for testing; not for inside the case) | ~ 84 × 55 × 9 mm | | T | |
 
@@ -89,10 +90,10 @@ BOOT ▢  │ ● 3V3  GND  D15  D2   D4   D16  D17  D5 ... D23   │  ← botto
 | Feature | Size | Status |
 |---|---|---|
 | Visible (active) area | **Ø 32.4 mm** | T (1.28" diagonal = 32.5 mm) |
-| Glass outline | Ø ≈ 35.5–36 mm | T, measure |
-| Round PCB | Ø ≈ 38–39 mm | T, measure |
-| Header tab | sticks out ~ 6–8 mm from the circle, 7 pins in a vertical row | E, measure |
-| Thickness | glass + PCB ≈ 4–5 mm, plus header pins | T |
+| Glass outline | Ø 36.2 mm | M |
+| Round PCB | Ø 37.96 mm | M |
+| Header tab | sticks out 10.6 mm from the circle, 23 mm wide, 7 pins; two holes 2 mm from its sides, 5 mm from its end | M (pin row position not measured: every possible position fits) |
+| Thickness | glass + PCB 4.42 mm, plus header pins | M |
 | Outer ~5 px (≈ 0.7 mm) | hidden by the round edge, nothing important is drawn there | measured on screen |
 
 - **Front window:** make it **Ø 33–34 mm** so the whole picture shows and the glass edge is covered. A 0.5–1 mm lip that holds the glass from the front works well.
@@ -103,7 +104,7 @@ BOOT ▢  │ ● 3V3  GND  D15  D2   D4   D16  D17  D5 ... D23   │  ← botto
 
 | Feature | Value | Status |
 |---|---|---|
-| Board | ≈ 15 × 15 mm, purple | ? measure |
+| Board | 14.3 × 14.3 mm, purple | M |
 | Pins | 4 in a row, pitch 2.54: **VDD, SDA, GND, SCL** | photo |
 | Holes | 2 (left and right of the chips), Ø ≈ 2 mm | ? measure |
 | Sensor openings | AHT20 (small square, ~3 × 3 mm) and BMP280 (metal lid with a tiny hole) on the front side, **these must see room air** | photo |
@@ -114,7 +115,7 @@ This is the **main temperature and humidity sensor**, so it needs the most fresh
 
 | Feature | Value | Status |
 |---|---|---|
-| Board | ≈ 25 × 21 mm, blue | ? measure |
+| Board | 24.2 × 19.3 mm, blue | M |
 | Pins | 8 in a row, pitch 2.54: **VIN, 3V3, GND, SCL, SDA, ADD, CS, INT** (only 3V3, GND, SCL, SDA are used) | photo |
 | Holes | 1–2, Ø ≈ 2–3 mm | ? measure |
 | Sensor openings | ENS160 (small square chip with a gas opening) and AHT21 (square, with a round window on the back side of the board) | photo |
@@ -192,7 +193,7 @@ Why two I²C buses: the AHT20 and the AHT21 have the same address (0x38), so the
 ### 4.3 Wiring inside the case
 
 - **No breadboard in the case.** Join the + and − wires with a small piece of perfboard (about 4 × 2 holes), solder joints with heat-shrink, or Wago-style mini connectors.
-- **Dupont plugs need space:** a female Dupont housing is **14 mm long** and needs about **10 mm more** for the wire to bend. Allow **≥ 25 mm** behind each header row, or solder the wires directly (much flatter).
+- **Dupont plugs need space:** a female Dupont housing is **14 mm long** and needs some room for the wire to bend. **The ESP32 uses Dupont plugs** (no soldering on it), so its PCB sits 23 mm above the divider: 2.5 strip + 14 plug + 5 bend + 1.5 spare. The display and sensors have their wires soldered to cut pins (much flatter).
 - **Wire lengths:** keep the I²C wires (sensor data) **under 20 cm**. 10 cm is plenty for a compact case.
 - **Power draw:** about 150–300 mA in total at 5 V. Any phone charger works.
 
@@ -243,35 +244,8 @@ Rough layout idea (side view):
 
 ## 7. Measurements still missing
 
-Please measure these with calipers (to 0.1 mm if you can):
+Measured on 2026-12-16: display, ESP32 (confirmed), both sensor boards, header strip (2.5 mm). The front taper got shorter (front face Ø61 instead of Ø54) because the display tab's corners reach r = 31.7 mm.
 
-**Display (most important, because the front depends on it)**
-- [ ] Round PCB diameter
-- [ ] Glass outer diameter, and the visible (lit) area diameter
-- [ ] Total thickness: glass front to PCB back, and to the tips of the header pins
-- [ ] Header tab: how far it sticks out past the circle, its width, and where the pins sit
-- [ ] Mounting holes on the display PCB, if any: position and diameter
-- [ ] Whether the pins point **backwards** (straight) or are **bent sideways** (right-angle header)
-
-**ESP32**
-- [ ] PCB length × width (to confirm 51.5 × 28.3)
-- [ ] Height: PCB bottom → top of metal can, and PCB bottom → tips of header pins
-- [ ] USB‑C socket: centre position on the short edge, height above the PCB, how far it sticks out
-- [ ] BOOT and EN buttons: distance from the USB end and from the nearest long edge, button height
-
-**AHT20 + BMP280 board**
-- [ ] Board length × width × thickness (with parts)
-- [ ] Mounting hole positions (from the board edges) and diameter
-- [ ] Header pins: straight or right-angle, and their length
-
-**ENS160 + AHT21 board**
-- [ ] Board length × width × thickness (with parts)
-- [ ] Mounting hole positions and diameter
-- [ ] Header pins: straight or right-angle, and their length
-
-**Your choices**
-- [ ] Case style: desk stand (display tilted?) or wall mount?
-- [ ] 3D printed? (Which printer and nozzle, so slot sizes match.)
-- [ ] Screen button: plunger on BOOT, or an external button (which kind)?
-- [ ] Wire joining: Dupont plugs (bigger case) or soldered (smaller case)?
-- [ ] Maximum overall size you'd like
+Still open:
+- [x] ENS160 + AHT21: the 8 pins are on a **24.2 mm (long) edge**. The board stands with that edge on top; its fin stops below the strip and a long slot in the divider takes the wires straight up.
+- [ ] Display tab: the pin row's distance from the tab end (not needed: every possible position fits)

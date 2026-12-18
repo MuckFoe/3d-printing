@@ -158,7 +158,7 @@ def make_viewer(folder: Path) -> Path:
                   .replace("__GALLERY__", gallery.as_posix())
                   .replace("__PARTS__", json.dumps(parts)))
     out = folder / "viewer.html"
-    out.write_text(html)
+    out.write_text(html, encoding="utf-8")
     print(f"wrote {out}")
     return out
 
@@ -173,7 +173,7 @@ def make_gallery() -> Path:
         cards.append(f'<a class="card" href="{rel}/viewer.html">{img}<div class="t"><b>{pretty(v.parent.name)}</b>'
                      f'<span>{rel} · {n} STL file{"s" if n != 1 else ""}</span></div></a>')
     out = ROOT / "models.html"
-    out.write_text(GALLERY.replace("__CARDS__", "\n".join(cards)))
+    out.write_text(GALLERY.replace("__CARDS__", "\n".join(cards)), encoding="utf-8")
     print(f"wrote {out}")
     return out
 

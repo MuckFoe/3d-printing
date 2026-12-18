@@ -2,12 +2,12 @@
 
 ![front](guide/0_front.png)
 
-A Ø70 × 69 × 67 mm tube. The front is only the round screen, every vent is in the back, and it sits on a flat strip on a shelf.
+A Ø70 × 69 × 67 mm tube with a Ø61 flat front. The front is only the round screen, every vent is in the back, and it sits on a flat strip on a shelf.
 **Everything except the screen sits on a slide-out chassis**, so you solder and test on the bench and only then slide it in.
 
 ![exploded](guide/1_exploded.png)
 
-*Left to right: chassis with the ESP32 and both sensors (blue), shell (white), display clamp (orange), display. The screen is soldered to the chassis wiring.*
+*Left to right: chassis with the ESP32 and both sensors (blue), shell (white), display clamp (orange), display. The screen and sensors are soldered to their leads; the leads plug onto the ESP32 with Dupont plugs.*
 
 "Left" and "right" in this guide always mean **as seen when you look at the screen**.
 
@@ -24,6 +24,7 @@ A Ø70 × 69 × 67 mm tube. The front is only the round screen, every vent is in
 | 4 | M2 screws, head Ø3.4 × 1.4 mm | **6.5 mm long incl. head** (the shortest in your kit). Longer ones up to 11 mm also fit the shell bosses, but not the clamp |
 | – | double-sided foam tape, ~1 mm | holds the two sensor boards |
 | – | thin silicone wire, 26–28 AWG | red, black, green, yellow, white, blue, grey (about 1 m in total) |
+| ~14 | **female Dupont plugs** for the ESP32 end | easiest: female–female jumper wires (20 cm), cut in half, so each half is a ready-made plug on a lead. Single 1-pin housings only, not multi-pin blocks |
 | – | heat-shrink, 1.5–2 mm | splices and pin joints |
 | 1 | *(optional)* 7 mm momentary panel push button, normally open | goes in the back cap (screen switch) |
 
@@ -31,7 +32,7 @@ Tools: soldering iron (also used for the inserts), flush cutters, flat pliers, a
 
 **Printing:** PLA or PETG, 0.2 mm layers, 3 walls, 15 % infill, **no supports**. Everything is designed for 45° overhangs or less. The shell is 66 mm tall on a Ø54 face, so add a brim if your bed is not very sticky.
 
-> **Measure first.** Every size here is an estimate from photos. Before printing, measure with calipers: ESP32 width and length (`ESP`), display PCB diameter (`DISP_PCB_D`), sensor board sizes (`SA`, `SB`). Change the constants at the top of [airSensor.py](airSensor.py), then run `tools/build.sh projects/airSensor`. It refuses to say `fit check: OK` if anything collides.
+> **Measured 2026-12-16** (display, ESP32, sensor boards). If you re-measure anything, change the constants at the top of [airSensor.py](airSensor.py), then run `tools/build.sh projects/airSensor`. It refuses to say `fit check: OK` if anything collides.
 
 ---
 
@@ -50,7 +51,7 @@ The holes are Ø3.0 for your Ø3.22 inserts, with a small lead-in chamfer and 0.
 
 1. **Display:** the 7 header pins point sideways (right-angle header). **Don't bend them.** Snip each pin just after its bend, leaving a **~2 mm stub pointing back** (away from the glass). Leave the black plastic strip on. The display wires are soldered to these stubs. Pointing sideways, the pins wouldn't fit in the tube.
 2. **AHT20+BMP280 and ENS160+AHT21:** **cut the header pins short, leaving about 2 mm stubs on the back.** Leave the black plastic strip on, because the mounts are designed around it. You solder the wires to the stubs.
-3. **ESP32:** leave its pins as they are. Wires are soldered to the pins from below.
+3. **ESP32: no soldering.** Leave its pins as they are (pointing down). Every wire ends in a female Dupont plug that you push onto the pin from below. The cradle sits high enough for the 14 mm plugs plus a small bend in the wire under them.
 
 ## 4. Wiring
 
@@ -78,10 +79,10 @@ Unused on the ENS160: VIN, ADD, CS, INT. Leave them free and **never connect any
 
 **Order that keeps it easy:**
 
-1. **Power harness first.** Strip about 8 mm on each wire. For 3V3, twist one short red wire (for the ESP32 pin) with the three red branch wires, solder, and cover with heat-shrink. Do the same for GND with one short black wire and two branches. This gives you two "octopus" leads.
+1. **Power harness first.** Strip about 8 mm on each wire. For 3V3, twist one short red **Dupont lead** (for the ESP32 pin) with the three red branch wires, solder, and cover with heat-shrink. Do the same for GND with one short black Dupont lead and two branches. This gives you two "octopus" leads.
 2. **Display:** solder the 7 display wires (both power branches plus 5 signal wires) to the display's stubs, **in the display's pin order**: RST, CS, DC, SDA, SCL, GND, VCC (check against the labels on the tab). Put heat-shrink over each joint and bend the wires flat, pointing back.
 3. **Sensors:** solder their wires to the 2 mm stubs. Slide heat-shrink over each joint.
-4. **ESP32 last:** slide a short piece of heat-shrink over each wire, solder it to the pin from below, and shrink it. Bend the wires flat sideways, toward the side their board is on.
+4. **ESP32 last, plugged, not soldered:** every lead that goes to the ESP32 is a cut Dupont jumper, plug end at the ESP32 and cut end soldered at the display or sensor. Push each plug fully onto its pin from below, so it sits against the black strip. Let the wires leave the plugs straight down, then bend them gently along the row. Don't bend them hard right at the plug, or the contact loosens. A drop of hot glue along each plug row (after the bench test) stops them shaking loose.
 5. **Bench test before mounting anything.** Plug in USB-C and check in the ESPHome log that the display and **both** sensors respond (I²C scan: 0x38 + 0x77 on bus A, 0x53 + 0x38 on bus B).
 
 ## 5. Mount everything on the chassis
@@ -90,11 +91,12 @@ Unused on the ENS160: VIN, ADD, CS, INT. Leave them free and **never connect any
 
 1. **ESP32:** hold it chips up. **Push the USB-C socket into the small pocket in the back cap first**, then press the antenna end down between the two front posts until both edge lips click over the board. The board can't move in any direction now, and plugging in the cable pushes against the cap, not the board.
 2. **Sensors** (below the divider): stick foam tape on the inside of each fin, the side facing the centre wall.
-   - **AHT20+BMP280 on the left fin** (3V3-row side), as far back as it goes.
-   - **ENS160+AHT21 on the right fin** (VIN-row side).
-   - **Chips face the centre wall.** The **pin row goes at the front end** (toward the screen). It sits just in front of the fin's front edge, so the plastic strip, stubs and wires pass beside the fin instead of pushing the board off it. The window further back in the longer right fin is only for air.
-   - Check with your eyes that the board lies flat on the tape and the strip clears the fin edge.
-   - Route the wires up through the notch in the divider next to that fin, to the ESP32 pins.
+   - **Chips face the centre wall** on both boards.
+   - **AHT20+BMP280 on the left fin** (3V3-row side), as far back as it goes. Its **pin row goes at the front end** (toward the screen), just in front of the fin's front edge, so the plastic strip, stubs and wires pass beside the fin instead of pushing the board off it.
+   - **ENS160+AHT21 on the right fin** (VIN-row side), **pin row along the top edge** (the 8 pins are on a long edge). The right fin is lower than the board: **rest the black plastic strip on the fin's top edge**, which sets the height, and push the board back until it's about 4 mm from the back cap. The window in the fin is only for air.
+   - Check with your eyes that each board lies flat on the tape.
+   - Route the wires up through the notch in the divider above each pin row (the ENS160's notch is a long slot right above its strip; use its inner half, next to the centre, because the ESP32 post brace stands on the outer half), to the plugs on the ESP32 pins.
+   - Easiest order: plug the wires onto the ESP32 **before** you snap it into the cradle, because the plugs are hard to reach once it's in.
 
 ![chassis bottom](guide/3_chassis_bottom.png)
 

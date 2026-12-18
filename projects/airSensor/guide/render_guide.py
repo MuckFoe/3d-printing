@@ -2,6 +2,7 @@
 
 Run after airSensor.py:  .venv/bin/python projects/airSensor/guide/render_guide.py
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,9 +15,12 @@ sys.path.insert(0, str(HERE.parent))
 import airSensor as A  # noqa: E402
 
 TMP = Path(tempfile.mkdtemp(prefix="airsensor_guide_"))
+# openscad on PATH, else the Windows nightly install (winget OpenSCAD.OpenSCAD.Nightly)
+OPENSCAD = shutil.which("openscad") or r"C:\Program Files\OpenSCAD (Nightly)\openscad.com"
 COL = {
     "shell": "#e9ebef", "chassis": "#8fb3e0", "clamp": "#e07a3f",
-    "esp_pcb": "#2b2b2b", "esp_module": "#b9bcc2", "esp_usb": "#b9bcc2", "esp_pins-1": "#d0a640", "esp_pins1": "#d0a640",
+    "esp_pcb": "#2b2b2b", "esp_module": "#b9bcc2", "esp_usb": "#b9bcc2", "esp_pins-1": "#222222", "esp_pins1": "#222222",
+    "esp_plugs-1": "#1c1c1c", "esp_plugs1": "#1c1c1c", "esp_wires-1": "#d0a640", "esp_wires1": "#d0a640",
     "disp_glass": "#15171c", "disp_pcb": "#2a6fb0", "disp_plug": "#333333",
     "sens_a": "#8a2c8f", "sens_b": "#2f7fc4",
     "disp_hdr": "#222222", "disp_wires": "#d0a640", "sens_a_hdr": "#222222", "sens_b_hdr": "#222222",
@@ -31,13 +35,13 @@ def export_all(parts):
 def render(out, names, camera, cut=None, render_mode=False, size=(1100, 850)):
     lines = []
     for n in names:
-        imp = f'import("{TMP / (n + ".stl")}");'
+        imp = f'import("{(TMP / (n + ".stl")).as_posix()}");'
         if cut and n in cut[0]:
             imp = f"intersection(){{ {imp} translate([-500,-500,-500]) cube([{cut[1]}+500,1000,1000]); }}"
         lines.append(f'color("{COL.get(n.split("@")[0], "#cccccc")}") {imp}')
     scad = TMP / "v.scad"
     scad.write_text("\n".join(lines))
-    cmd = ["openscad", "--backend", "Manifold", "--autocenter", "--viewall", "--projection", "p",
+    cmd = [OPENSCAD, "--backend", "Manifold", "--autocenter", "--viewall", "--projection", "p",
            "--colorscheme", "Tomorrow", "--imgsize", f"{size[0]},{size[1]}", "--camera", camera, "-o", str(out), str(scad)]
     if render_mode:
         cmd.insert(3, "--render")
